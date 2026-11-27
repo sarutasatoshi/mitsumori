@@ -1,0 +1,1146 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>見積アプリ</title>
+<meta name="theme-color" content="#1d3557">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="見積">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--pri:#1f5fa8;--pri2:#e8f0fa;--bd:#cfd6df;--tx:#1d2530;--sub:#5f6b7a;--bg:#f4f6f9;--warn:#b45309;--warnbg:#fff7e6;--err:#c62828;--in:#fffdf3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 "BIZ UDPGothic","BIZ UDPゴシック","Yu Gothic UI","Meiryo",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--bd);background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--pri)}
+button.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+button.danger{color:var(--err)}
+button.sm{padding:2px 8px;font-size:12px}
+input,select,textarea{border:1px solid var(--bd);border-radius:5px;padding:5px 7px;background:#fff;min-width:0}
+input:focus,select:focus,textarea:focus{outline:2px solid #9cc0ea;border-color:var(--pri)}
+.bar{display:flex;align-items:center;gap:12px;background:#fff;border-bottom:1px solid var(--bd);padding:10px 20px;position:sticky;top:0;z-index:5}
+.bar h1{font-size:18px;margin:0}
+#saved{color:var(--sub);font-size:12px}
+.sp{flex:1}
+main{max-width:1400px;margin:0 auto;padding:16px 20px 60px}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.card{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px}
+.warn{background:var(--warnbg);border:1px solid #f3c77a;color:var(--warn);border-radius:8px;padding:8px 12px;margin-bottom:12px}
+table.list{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+table.list th,table.list td{padding:8px 10px;border-bottom:1px solid #e6eaef;text-align:left}
+table.list th{background:#f0f3f7;font-weight:normal;color:var(--sub);font-size:12px}
+table.list tbody tr{cursor:pointer}
+table.list tbody tr:hover{background:var(--pri2)}
+.num{text-align:right!important;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;border-radius:10px;padding:0 8px;font-size:12px;background:#eef1f5}
+.pill.s1{background:#e3eefc;color:#1f5fa8}.pill.s2{background:#e3f5e8;color:#1e7a3c}.pill.s3{background:#f2f2f2;color:#888}
+.empty{color:var(--sub);text-align:center;padding:30px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px}
+.form{display:grid;grid-template-columns:110px minmax(0,1fr) 110px minmax(0,1fr);gap:8px 10px;align-items:center}
+.form label{color:var(--sub);font-size:13px;text-align:right}
+.form .wide{grid-column:2 / 5}
+.form .row{display:flex;gap:8px;align-items:center}
+.form .row input{flex:1}
+.form .row label{white-space:nowrap}
+@media(max-width:1150px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.msg{font-size:12px;margin-top:2px}
+.msg.err{color:var(--err)}.msg.warn{color:var(--warn)}.msg.ok{color:#1e7a3c}
+input.bad{border-color:var(--err);background:#fff5f5}
+.sum{width:100%;border-collapse:collapse}
+.sum td{padding:4px 2px}
+.sum tr.big td{font-size:18px;font-weight:bold;border-top:1px solid var(--bd);padding-top:6px}
+.inner{background:#f7f4ec;border:1px dashed #d9cba6;border-radius:8px;padding:8px 10px;margin-top:10px;font-size:13px}
+.inner b{display:block;margin-bottom:4px;color:#7a5d12;font-weight:normal;font-size:12px}
+.rowsWrap{overflow-x:auto}
+table.rows{border-collapse:collapse;width:100%;min-width:1260px}
+table.rows th{font-weight:normal;font-size:12px;color:var(--sub);text-align:left;padding:4px 3px;border-bottom:1px solid var(--bd)}
+table.rows th.int,table.rows td.int{background:#faf6ea}
+table.rows td{padding:3px 3px;border-bottom:1px solid #e3e8ee;vertical-align:top}
+table.rows td.amt,table.rows td.no{padding-top:8px}
+table.rows textarea.spec{display:block;width:100%;min-height:0;margin-top:3px;padding:3px 6px;font-size:13px;line-height:1.45;resize:none;overflow:hidden;background:#fbfcfd;color:#333}
+table.rows input,table.rows select{width:100%;padding:4px 5px}
+table.rows input.n{text-align:right}
+table.rows tr.head input.hname{font-weight:bold;background:#f0f4fa}
+table.rows td.no{color:var(--sub);text-align:center;width:34px}
+table.rows td.amt{text-align:right;width:110px;padding-right:8px;font-variant-numeric:tabular-nums}
+table.rows td.ops{white-space:nowrap;width:86px}
+table.rows tr.miss td.int input{border-color:#e0a020;background:#fffaf0}
+.addrow{display:flex;gap:8px;margin-top:8px}
+textarea{width:100%;min-height:70px;resize:vertical}
+.hint{color:var(--sub);font-size:12px}
+#modal{position:fixed;inset:0;background:rgba(20,28,40,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;z-index:20;padding:30px 10px}
+#modal[hidden]{display:none}
+.mbox{background:#fff;border-radius:12px;padding:16px 18px;max-width:900px;width:100%}
+.mbox h2{margin:0 0 10px;font-size:16px}
+.pages img{width:100%;border:1px solid var(--bd);margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.setform{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 10px;align-items:center}
+.setform label{color:var(--sub);text-align:right;font-size:13px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#263241;color:#fff;padding:9px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90vw}
+#toast.show{opacity:1}#toast.err{background:var(--err)}
+@media print{body{display:none}}
+/* ===== 携帯の幅 ===== */
+@media(max-width:760px){
+  body{font-size:15px}
+  input,select,textarea{font-size:16px}
+  .bar{padding:8px 12px;gap:8px}
+  .bar h1{font-size:15px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  #saved{display:none}
+  #bSettings{padding:5px 8px;font-size:12px}
+  main{padding:10px 10px 90px}
+  .card{padding:12px;border-radius:10px}
+  .toolbar button{padding:7px 10px}
+  #q{width:100%!important;order:5}
+  /* 一覧はカードの形に */
+  table.list,table.list tbody{display:block;border:none;background:none}
+  table.list thead{display:none}
+  table.list tr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;background:#fff;border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+  table.list td{border:none;padding:0}
+  table.list td:nth-child(1){font-weight:bold}
+  table.list td:nth-child(2){text-align:right;color:var(--sub);font-size:13px}
+  table.list td:nth-child(3),table.list td:nth-child(4){grid-column:1 / 3}
+  table.list td:nth-child(4){color:var(--sub);font-size:13px}
+  table.list td:nth-child(5){font-weight:bold;text-align:left!important}
+  table.list td:nth-child(6){display:none}
+  table.list td:nth-child(7){text-align:right}
+  /* 入力欄 */
+  .form{grid-template-columns:minmax(0,1fr)}
+  .form label{text-align:left;margin-top:4px}
+  .form .wide{grid-column:auto}
+  /* 明細は1品目ずつカードに */
+  .rowsWrap{overflow:visible}
+  table.rows,table.rows tbody{display:block;min-width:0}
+  table.rows thead{display:none}
+  table.rows tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px;border:1px solid var(--bd);border-radius:10px;padding:8px;margin-bottom:10px;background:#fff}
+  table.rows tr.head{background:#f0f4fa}
+  table.rows td{display:block;border:none;padding:0!important;width:auto!important;background:none!important}
+  table.rows td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--sub);margin-bottom:1px}
+  table.rows td.c-no{grid-column:1 / 3;text-align:left;font-weight:bold;color:var(--pri);align-self:center}
+  table.rows td.c-no::before{content:'No.'}
+  table.rows tr.head td.c-no::before{content:''}
+  table.rows td.c-ops{grid-column:3 / 5;text-align:right;grid-row:1}
+  table.rows td.c-ops .sm{padding:5px 12px;font-size:14px}
+  table.rows td.c-name{grid-column:1 / 5}
+  table.rows td.c-amt{text-align:left;font-weight:bold;align-self:end;padding-bottom:6px!important}
+  table.rows td.c-kubun{grid-column:1 / 2;border-top:1px dashed #d9cba6!important;padding-top:6px!important}
+  table.rows td.c-vendor{grid-column:2 / 5;border-top:1px dashed #d9cba6!important;padding-top:6px!important}
+  table.rows td.c-gai{grid-column:1 / 3}
+  table.rows td.c-labor{grid-column:3 / 5;text-align:left!important}
+  table.rows td.c-hint{display:none}
+  table.rows tr.miss td.c-vendor input,table.rows tr.miss td.c-gai input{border-color:#e0a020;background:#fffaf0}
+  .addrow{flex-wrap:wrap}
+  .addrow .hint{display:none}
+  .mbox{padding:12px}
+  .setform{grid-template-columns:minmax(0,1fr)}
+  .setform label{text-align:left}
+  #mbox .toolbar h2{width:100%}
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1 id="hTitle">見積アプリ</h1>
+  <span id="saved"></span>
+  <div class="sp"></div>
+  <button id="bSettings">会社情報の設定</button>
+</header>
+
+<main id="home">
+  <div id="bkWarn" class="warn" hidden></div>
+  <div class="toolbar">
+    <button class="pri" id="bNew">＋ 新しい見積</button>
+    <input id="q" placeholder="案件No.・宛先・件名・客先で探す" style="width:280px">
+    <select id="fStatus"><option value="">すべての状態</option></select>
+    <div class="sp"></div>
+    <button id="bBackup">控えを保存</button>
+    <button id="bRestore">控えを読み込む</button>
+    <input type="file" id="fRestore" hidden>
+  </div>
+  <table class="list">
+    <thead><tr><th>見積No.</th><th>見積日</th><th>宛先</th><th>件名</th><th class="num">合計</th><th class="num">うち外注</th><th>状態</th></tr></thead>
+    <tbody id="listBody"></tbody>
+  </table>
+  <p id="empty" class="empty" hidden>まだ見積がありません。「＋ 新しい見積」から作ってください。</p>
+</main>
+
+<main id="edit" hidden>
+  <div class="toolbar">
+    <button id="bBack">← 一覧へ</button>
+    <div class="sp"></div>
+    <button id="bPreview">仕上がりを見る</button>
+    <button class="pri" id="bPdf">PDFを作る</button>
+    <button class="pri" id="bXlsx">Excelを作る</button>
+    <button id="bCopyVer">コピーして次の版</button>
+    <button id="bCopyNew">コピーして別の案件</button>
+    <button class="danger" id="bDel">削除</button>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h2>見積の基本</h2>
+      <div class="form">
+        <label>案件No.</label>
+        <div>
+          <input id="fAnken" data-k="ankenNo" inputmode="numeric" maxlength="8" placeholder="総務の番号（例 20261303）" style="width:100%">
+          <div id="edaTxt" class="hint"></div>
+          <div id="ankenMsg" class="msg"></div>
+        </div>
+        <label>見積日</label><input type="date" data-k="date">
+        <label>宛先の種類</label>
+        <div class="row" style="gap:16px">
+          <label style="color:inherit"><input type="radio" name="toType" value="商社" data-k="toType"> 商社さん</label>
+          <label style="color:inherit"><input type="radio" name="toType" value="直接" data-k="toType"> 直接のお客さん</label>
+        </div>
+        <label>状態</label><select data-k="status" id="fStatusEdit"></select>
+        <label>宛先</label>
+        <div class="row wide"><input data-k="toName" list="dl-to" placeholder="例 セントラル理研株式会社"><select data-k="honor" style="flex:none;width:80px"><option>御中</option><option>様</option></select></div>
+        <label id="endLbl">最終の客先</label><input class="wide" data-k="endClient" list="dl-end" placeholder="商社さんの先のお客さん（例 ENEOS株式会社 川崎製油所）">
+        <label>件名</label><input class="wide" data-k="kenmei" placeholder="例 実験台・流し・棚 搬入組立">
+        <label>工事場所</label><input class="wide" data-k="basho">
+        <label>納入期日</label><input data-k="nouki" placeholder="例 別途協議">
+        <label>担当者</label><input data-k="tanto">
+        <label>取引方法</label><input data-k="torihiki">
+        <label>有効期限</label><input data-k="yuko">
+        <label>消費税</label>
+        <label class="wide" style="text-align:left;color:inherit"><input type="checkbox" data-k="taxIn"> 見積金額に消費税を含める（外すと税抜の見積になります）</label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>金額</h2>
+      <table class="sum">
+        <tr><td>小計</td><td class="num" id="sSub"></td></tr>
+        <tr id="sTaxRow"><td id="sTaxLbl">消費税</td><td class="num" id="sTax"></td></tr>
+        <tr class="big"><td id="sTotLbl">見積金額</td><td class="num" id="sTot"></td></tr>
+      </table>
+      <div class="inner">
+        <b>社内用（見積書には出ません）</b>
+        <table class="sum">
+          <tr><td>外注の合計</td><td class="num" id="sGai"></td></tr>
+          <tr><td>外注を引いた残り</td><td class="num" id="sRest"></td></tr>
+        </table>
+        <div id="sVendors" style="margin-top:6px"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>明細 <span class="hint">（右側の色のついた欄は社内用です。見積書には出ません）</span></h2>
+    <div class="rowsWrap">
+      <table class="rows">
+        <thead><tr>
+          <th style="width:40px">No</th><th style="min-width:380px">品名 ／ 仕様・内訳（品名の下の欄に何行でも書けます）</th><th style="width:74px">数量</th><th style="width:66px">単位</th><th style="width:104px">単価</th><th class="num" style="width:110px">金額</th>
+          <th class="int" style="width:76px">区分</th><th class="int" style="min-width:140px">外注先</th><th class="int" style="width:104px">外注金額</th><th class="int" style="width:64px" title="業者さんは手間だけで、材料はこちらが出す">材料支給</th><th style="width:92px"></th>
+        </tr></thead>
+        <tbody id="rowsBody"></tbody>
+      </table>
+    </div>
+    <div class="addrow">
+      <button id="bAddItem">＋ 行を追加</button>
+      <button id="bAddHead">＋ 見出しを追加</button>
+      <span class="hint" style="align-self:center">Enterで下の行へ移ります。値引きは単価をマイナスで入れてください（例 -10000）。</span>
+    </div>
+  </div>
+  <div class="card">
+    <h2>特記事項 <span class="hint">（見積書の表の下に出ます。何行でも書けます。入りきらないときは次のページに続きます）</span></h2>
+    <textarea data-k="note" rows="5" placeholder="例&#10;・工期4日間（予備日1日含む）での見積となります&#10;・作業員のトイレ、電源、水道の無償貸与をお願い致します&#10;・その他、本見積に記載なき事項は別途お見積りとなります"></textarea>
+  </div>
+</main>
+
+<div id="modal" hidden><div class="mbox" id="mbox"></div></div>
+<div id="toast"></div>
+
+<datalist id="dl-to"></datalist><datalist id="dl-end"></datalist><datalist id="dl-name"></datalist><datalist id="dl-vendor"></datalist>
+<datalist id="dl-unit"><option>式</option><option>台</option><option>m</option><option>本</option><option>個</option><option>箇所</option><option>枚</option><option>組</option><option>セット</option><option>人工</option><option>日</option><option>時間</option><option>基</option><option>缶</option><option>kg</option></datalist>
+
+<script>
+'use strict';
+/* ================= 保存・設定 ================= */
+const LS_DOCS = 'mitsumori.docs.v1', LS_SET = 'mitsumori.settings.v1', LS_BK = 'mitsumori.lastBackup.v1';
+const STATUSES = ['作成中', '提出済み', '受注', '失注'];
+const DEFAULT_SET = {
+  company: '株式会社D-RISE corporation',
+  zip: '〒259-1121',
+  addr: '神奈川県伊勢原市下落合69-5',
+  tel: '0463-90-1344', fax: '0463-90-1345',
+  invoice: 'T6021001035812',
+  kyoka: '建設業許可 神奈川県知事 許可（般-6）第80051号',
+  gyoshu: '電気工事業・管工事業・環境債務対策事業・環境衛生業',
+  torihiki: '月末締め翌月末振込', yuko: '30日間', tanto: '',
+  taxRate: 10, wareki: true,
+  sealName: '猿田', sealKen: true, sealTan: true,
+};
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+function load(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+let docs = load(LS_DOCS, []);
+let set = Object.assign({}, DEFAULT_SET, load(LS_SET, {}));
+let cur = null;
+function saveDocs() {
+  try { localStorage.setItem(LS_DOCS, JSON.stringify(docs)); $('#saved').textContent = '保存しました ' + new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }); }
+  catch (e) { toast('保存できませんでした：' + e.message, true); }
+}
+function saveSet() { try { localStorage.setItem(LS_SET, JSON.stringify(set)); } catch (e) { toast('設定を保存できませんでした', true); } }
+let tSave = 0;
+function touch() { if (cur) cur.updatedAt = Date.now(); clearTimeout(tSave); $('#saved').textContent = '保存中…'; tSave = setTimeout(saveDocs, 400); }
+function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : ''); clearTimeout(t._t); t._t = setTimeout(() => t.className = '', err ? 4500 : 2200); }
+
+/* ================= 数字と日付 ================= */
+const toHalf = s => String(s ?? '').replace(/[０-９．，－ー−]/g, ch => ({ '．': '.', '，': ',', '－': '-', 'ー': '-', '−': '-' }[ch] || String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)));
+function num(v) { const s = toHalf(v).replace(/[,\s円¥￥]/g, ''); if (s === '' || s === '-') return null; const n = Number(s); return isFinite(n) ? n : null; }
+const yen = n => (n < 0 ? '△' : '') + Math.abs(n).toLocaleString('ja-JP');
+const qtyStr = n => n == null ? '' : (Math.round(n * 100) / 100).toLocaleString('ja-JP', { maximumFractionDigits: 2 });
+const trunc = x => Math.trunc(Math.round(x * 1000) / 1000);
+function amtOf(r) { const q = num(r.qty), p = num(r.price); return q != null && p != null ? trunc(q * p) : null; }
+function calc(d) {
+  let sub = 0, gai = 0; const vend = new Map();
+  for (const r of d.rows) {
+    if (r.t !== 'item') continue;
+    const a = amtOf(r); if (a != null) sub += a;
+    if (r.kubun === '外注') {
+      const g = num(r.gaiAmt) || 0; gai += g;
+      const k = (r.vendor || '').trim() || '（外注先が未入力）';
+      const v = vend.get(k) || { amt: 0, labor: false, n: 0 }; v.amt += g; v.n++; v.labor = v.labor || !!r.labor; vend.set(k, v);
+    }
+  }
+  const rate = set.taxRate || 10;
+  const tax = d.taxIn ? trunc(sub * rate / 100) : 0;
+  return { sub, tax, total: sub + tax, gai, rest: sub - gai, vend, rate };
+}
+const pad2 = n => String(n).padStart(2, '0');
+const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+function parseISO(s) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; }
+function dateJa(s) {
+  const d = parseISO(s); if (!d) return '';
+  const y = d.getFullYear(), m = d.getMonth() + 1, dd = d.getDate();
+  if (set.wareki && d >= new Date(2019, 4, 1)) { const r = y - 2018; return `令和${r === 1 ? '元' : r}年${m}月${dd}日`; }
+  return `${y}年${m}月${dd}日`;
+}
+const dateShort = s => { const d = parseISO(s); return d ? `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}` : ''; };
+
+/* ================= 見積データ ================= */
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const newRow = (t = 'item') => ({ t, name: '', spec: '', qty: '', unit: '', price: '', kubun: '自社', vendor: '', gaiAmt: '', labor: false });
+function newDoc() {
+  return {
+    id: uid(), ankenNo: '', eda: 1, date: todayISO(), status: '作成中', toType: '商社', toName: '', honor: '御中', endClient: '',
+    kenmei: '', basho: '', nouki: '', torihiki: set.torihiki, yuko: set.yuko, tanto: set.tanto, taxIn: true, note: '',
+    rows: [newRow(), newRow(), newRow()], createdAt: Date.now(), updatedAt: Date.now(),
+  };
+}
+const mitsuNo = d => d.ankenNo ? `${d.ankenNo}-${d.eda || 1}` : '（案件No.未入力）';
+const isBlank = r => !r.name.trim() && !r.spec.trim() && !String(r.qty).trim() && !String(r.price).trim() && !r.unit.trim();
+function nextEda(no, selfId) { return Math.max(0, ...docs.filter(d => d.ankenNo === no && d.id !== selfId).map(d => d.eda || 1)) + 1; }
+
+/* 案件No.のチェック */
+function checkAnken(d) {
+  const no = d.ankenNo;
+  if (!no) return { lv: 'err', msg: '総務からもらった案件No.を入れてください。' };
+  if (!/^\d{8}$/.test(no)) return { lv: 'err', msg: `8桁の数字で入れてください（いま${no.length}桁です。例 20261303）。` };
+  const y = +no.slice(0, 4), now = new Date().getFullYear();
+  if (y < 2000 || y > now + 1) return { lv: 'err', msg: `頭の4桁（年）が「${y}」になっています。打ち間違いではありませんか？` };
+  const same = docs.filter(x => x.ankenNo === no && x.id !== d.id);
+  if (same.length) {
+    const names = [...new Set(same.map(x => x.kenmei || x.toName || '件名なし'))].slice(0, 2).join('／');
+    return { lv: 'warn', msg: `この案件No.の見積がすでに${same.length}件あります（${names}）。同じ案件なら「版」として分けて保存します。別の工事なら番号を確かめてください。` };
+  }
+  return { lv: 'ok', msg: 'OK' };
+}
+
+/* ================= 一覧画面 ================= */
+function showView(v) {
+  $('#home').hidden = v !== 'home'; $('#edit').hidden = v !== 'edit';
+  window.scrollTo(0, 0);
+}
+function renderList() {
+  const q = toHalf($('#q').value).trim().toLowerCase(), fs = $('#fStatus').value;
+  const list = docs.filter(d => (!fs || d.status === fs) &&
+    (!q || [d.ankenNo, mitsuNo(d), d.toName, d.kenmei, d.endClient, d.basho].join(' ').toLowerCase().includes(q)))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+  const sc = { '作成中': '', '提出済み': 's1', '受注': 's2', '失注': 's3' };
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  $('#listBody').innerHTML = list.map(d => {
+    const c = calc(d);
+    return `<tr data-id="${d.id}"><td>${esc(mitsuNo(d))}</td><td>${dateShort(d.date)}</td><td>${esc(d.toName)}${d.endClient ? `<br><span class="hint">${esc(d.endClient)}</span>` : ''}</td>` +
+      `<td>${esc(d.kenmei)}</td><td class="num">${yen(c.total)}</td><td class="num">${c.gai ? yen(c.gai) : ''}</td><td><span class="pill ${sc[d.status] || ''}">${d.status}</span></td></tr>`;
+  }).join('');
+  $('#empty').hidden = docs.length > 0;
+  $('#empty').textContent = docs.length ? '' : 'まだ見積がありません。「＋ 新しい見積」から作ってください。';
+  if (docs.length && !list.length) { $('#empty').hidden = false; $('#empty').textContent = '条件に合う見積がありません。'; }
+  // 控えの声かけ
+  const last = load(LS_BK, 0), days = last ? Math.floor((Date.now() - last) / 864e5) : null;
+  const w = $('#bkWarn');
+  if (docs.length && (days === null || days >= 7)) {
+    w.hidden = false;
+    w.textContent = days === null ? (IS_MOBILE ? '見積はこの携帯の中に保存されています。' : '見積はこのパソコンのブラウザの中に保存されています。') + '万一に備えて「控えを保存」で控えを取っておいてください。'
+      : `最後に控えを保存してから${days}日たちました。「控えを保存」で控えを取っておくと安心です。`;
+  } else w.hidden = true;
+}
+$('#fStatus').innerHTML += STATUSES.map(s => `<option>${s}</option>`).join('');
+$('#fStatusEdit').innerHTML = STATUSES.map(s => `<option>${s}</option>`).join('');
+$('#q').addEventListener('input', renderList);
+$('#fStatus').addEventListener('change', renderList);
+$('#listBody').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) openDoc(tr.dataset.id); });
+$('#bNew').onclick = () => { const d = newDoc(); docs.push(d); saveDocs(); openDoc(d.id); setTimeout(() => $('#fAnken').focus(), 50); };
+
+/* ================= 入力画面 ================= */
+function openDoc(id) {
+  cur = docs.find(d => d.id === id); if (!cur) return;
+  fillForm(); renderRows(); updTotals(); refreshLists();
+  showView('edit');
+}
+function fillForm() {
+  for (const el of $$('#edit [data-k]')) {
+    const k = el.dataset.k;
+    if (el.type === 'checkbox') el.checked = !!cur[k];
+    else if (el.type === 'radio') el.checked = cur[k] === el.value;
+    else el.value = cur[k] ?? '';
+  }
+  updAnken(); updTitle(); updEnd();
+}
+function updTitle() { $('#hTitle').textContent = cur ? `見積 ${mitsuNo(cur)}${cur.kenmei ? '　' + cur.kenmei : ''}` : '見積アプリ'; }
+function updEnd() { const on = cur.toType === '商社'; $('#endLbl').style.opacity = on ? 1 : .45; }
+function updAnken() {
+  const r = checkAnken(cur), m = $('#ankenMsg');
+  m.className = 'msg ' + r.lv; m.textContent = r.lv === 'ok' ? '' : r.msg;
+  $('#fAnken').classList.toggle('bad', r.lv === 'err' && !!cur.ankenNo);
+  $('#edaTxt').textContent = cur.ankenNo ? `版 ${cur.eda || 1}　→ 見積No. ${mitsuNo(cur)}` : '';
+}
+$('#edit').addEventListener('input', e => {
+  const el = e.target; if (!cur || !el.dataset.k || el.closest('#rowsBody')) return;
+  const k = el.dataset.k;
+  if (el.type === 'checkbox') cur[k] = el.checked;
+  else if (el.type === 'radio') { if (el.checked) cur[k] = el.value; }
+  else if (k === 'ankenNo') { const v = toHalf(el.value).replace(/\D/g, ''); if (v !== el.value) el.value = v; cur[k] = v; }
+  else cur[k] = el.value;
+  if (k === 'ankenNo') { updAnken(); }
+  if (k === 'toType') { cur.honor = cur.toType === '商社' ? '御中' : cur.honor; fillForm(); }
+  if (k === 'taxIn') updTotals();
+  updTitle(); touch();
+});
+$('#edit').addEventListener('change', e => { if (e.target.dataset.k === 'toType') updEnd(); });
+$('#fAnken').addEventListener('blur', () => {
+  if (!cur || !/^\d{8}$/.test(cur.ankenNo)) return;
+  const clash = docs.some(d => d.id !== cur.id && d.ankenNo === cur.ankenNo && (d.eda || 1) === (cur.eda || 1));
+  if (clash) { cur.eda = nextEda(cur.ankenNo, cur.id); updAnken(); touch(); toast(`同じ案件No.があったので「版 ${cur.eda}」にしました`); }
+});
+
+/* 明細 */
+const escA = s => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+function rowHtml(r, i, no) {
+  const ops = `<td class="ops c-ops"><button class="sm" data-op="up" title="上へ">↑</button><button class="sm" data-op="down" title="下へ">↓</button><button class="sm" data-op="del" title="この行を消す">✕</button></td>`;
+  if (r.t === 'head') {
+    return `<tr class="head" data-i="${i}"><td class="no c-no">見出</td><td colspan="5" class="c-name"><input class="hname" data-f="name" value="${escA(r.name)}" placeholder="見出し（例 【ドラフトチャンバー更新工事作業費】）"></td><td class="int c-hint" colspan="4"></td>${ops}</tr>`;
+  }
+  const a = amtOf(r), gai = r.kubun === '外注';
+  const miss = gai && (!r.vendor.trim() || num(r.gaiAmt) == null);
+  return `<tr data-i="${i}" class="${miss ? 'miss' : ''}"><td class="no c-no">${no}</td>` +
+    `<td class="c-name"><input data-f="name" list="dl-name" value="${escA(r.name)}" placeholder="品名（例 １．搬入据付撤去作業費）">` +
+    `<textarea class="spec" data-f="spec" rows="${Math.max(1, String(r.spec).split('\n').length)}" placeholder="仕様・内訳（改行して何行でも書けます）">${escA(r.spec)}</textarea></td>` +
+    `<td class="c-qty" data-l="数量"><input class="n" data-f="qty" inputmode="decimal" value="${escA(r.qty)}"></td>` +
+    `<td class="c-unit" data-l="単位"><input data-f="unit" list="dl-unit" value="${escA(r.unit)}"></td>` +
+    `<td class="c-price" data-l="単価"><input class="n" data-f="price" inputmode="decimal" value="${escA(r.price)}"></td>` +
+    `<td class="amt c-amt" data-l="金額">${a == null ? '' : yen(a)}</td>` +
+    `<td class="int c-kubun" data-l="区分（社内用）"><select data-f="kubun"><option${!gai ? ' selected' : ''}>自社</option><option${gai ? ' selected' : ''}>外注</option></select></td>` +
+    `<td class="int c-vendor" data-l="外注先"><input data-f="vendor" list="dl-vendor" value="${escA(r.vendor)}"${gai ? '' : ' disabled'} placeholder="${gai ? '業者名' : ''}"></td>` +
+    `<td class="int c-gai" data-l="外注金額"><input class="n" data-f="gaiAmt" inputmode="decimal" value="${escA(r.gaiAmt)}"${gai ? '' : ' disabled'}></td>` +
+    `<td class="int c-labor" data-l="材料支給" style="text-align:center"><input type="checkbox" data-f="labor"${r.labor ? ' checked' : ''}${gai ? '' : ' disabled'} style="width:auto"></td>${ops}</tr>`;
+}
+function autoSize(ta) { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; }
+function renderRows() {
+  let no = 0;
+  $('#rowsBody').innerHTML = cur.rows.map((r, i) => rowHtml(r, i, r.t === 'item' ? ++no : 0)).join('');
+  requestAnimationFrame(() => $$('#rowsBody textarea.spec').forEach(autoSize));
+}
+function replaceRow(i) {
+  const tr = $(`#rowsBody tr[data-i="${i}"]`); if (!tr) return;
+  const no = cur.rows.slice(0, i + 1).filter(r => r.t === 'item').length;
+  const tmp = document.createElement('tbody'); tmp.innerHTML = rowHtml(cur.rows[i], i, no);
+  const nt = tmp.firstElementChild; tr.replaceWith(nt);
+  nt.querySelectorAll('textarea.spec').forEach(autoSize);
+}
+const nameHist = new Map();
+function refreshLists() {
+  const tos = new Set(), ends = new Set(), vends = new Set(); nameHist.clear();
+  for (const d of [...docs].sort((a, b) => a.updatedAt - b.updatedAt)) {
+    if (d.toName) tos.add(d.toName); if (d.endClient) ends.add(d.endClient);
+    for (const r of d.rows) {
+      if (r.vendor) vends.add(r.vendor);
+      if (r.t === 'item' && r.name.trim()) nameHist.set(r.name.trim(), { unit: r.unit, price: r.price, spec: r.spec });
+    }
+  }
+  const opt = s => [...s].map(v => `<option value="${escA(v)}">`).join('');
+  $('#dl-to').innerHTML = opt(tos); $('#dl-end').innerHTML = opt(ends); $('#dl-vendor').innerHTML = opt(vends);
+  $('#dl-name').innerHTML = [...nameHist].map(([n, h]) => `<option value="${escA(n)}">${escA([h.spec, h.price && '単価 ' + h.price + (h.unit ? '/' + h.unit : '')].filter(Boolean).join('　'))}</option>`).join('');
+}
+$('#rowsBody').addEventListener('input', e => {
+  const el = e.target, tr = el.closest('tr'); if (!tr || !el.dataset.f) return;
+  const i = +tr.dataset.i, r = cur.rows[i], f = el.dataset.f;
+  r[f] = el.type === 'checkbox' ? el.checked : el.value;
+  if (el.tagName === 'TEXTAREA') autoSize(el);
+  if (f === 'qty' || f === 'price') { const a = amtOf(r); tr.querySelector('.amt').textContent = a == null ? '' : yen(a); }
+  if (f === 'vendor' || f === 'gaiAmt') tr.classList.toggle('miss', r.kubun === '外注' && (!r.vendor.trim() || num(r.gaiAmt) == null));
+  updTotals(); touch();
+});
+$('#rowsBody').addEventListener('change', e => {
+  const el = e.target, tr = el.closest('tr'); if (!tr) return;
+  const i = +tr.dataset.i, r = cur.rows[i], f = el.dataset.f;
+  if (f === 'kubun') { r.kubun = el.value; replaceRow(i); updTotals(); touch(); if (r.kubun === '外注') $(`#rowsBody tr[data-i="${i}"] [data-f="vendor"]`).focus(); }
+  if (f === 'name') {
+    const h = nameHist.get(r.name.trim());
+    if (h && !r.unit && !String(r.price).trim()) { r.unit = h.unit; r.price = h.price; if (!r.spec) r.spec = h.spec; replaceRow(i); updTotals(); touch(); toast('前に使った単価を入れました（変えてもかまいません）'); }
+  }
+});
+$('#rowsBody').addEventListener('click', e => {
+  const b = e.target.closest('button[data-op]'); if (!b) return;
+  const i = +b.closest('tr').dataset.i, op = b.dataset.op, R = cur.rows;
+  if (op === 'del') {
+    if (!isBlank(R[i]) && !confirm('この行を消しますか？')) return;
+    R.splice(i, 1); if (!R.length) R.push(newRow());
+  }
+  if (op === 'up' && i > 0) [R[i - 1], R[i]] = [R[i], R[i - 1]];
+  if (op === 'down' && i < R.length - 1) [R[i + 1], R[i]] = [R[i], R[i + 1]];
+  renderRows(); updTotals(); touch();
+});
+$('#rowsBody').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.isComposing || e.target.tagName !== 'INPUT') return;
+  e.preventDefault();
+  const tr = e.target.closest('tr'), f = e.target.dataset.f, i = +tr.dataset.i;
+  const sp = f === 'name' && tr.querySelector('textarea.spec');
+  if (sp) { sp.focus(); sp.setSelectionRange(sp.value.length, sp.value.length); return; }
+  let j = i + 1;
+  while (j < cur.rows.length && cur.rows[j].t === 'head' && f !== 'name') j++;
+  if (j >= cur.rows.length) { cur.rows.push(newRow()); renderRows(); touch(); }
+  const nx = $(`#rowsBody tr[data-i="${j}"] [data-f="${f}"]`) || $(`#rowsBody tr[data-i="${j}"] input`);
+  if (nx) { nx.focus(); nx.select && nx.select(); }
+});
+$('#bAddItem').onclick = () => { cur.rows.push(newRow()); renderRows(); touch(); $(`#rowsBody tr[data-i="${cur.rows.length - 1}"] input`).focus(); };
+$('#bAddHead').onclick = () => { cur.rows.push(newRow('head')); renderRows(); touch(); $(`#rowsBody tr[data-i="${cur.rows.length - 1}"] input`).focus(); };
+
+function updTotals() {
+  const c = calc(cur);
+  $('#sSub').textContent = yen(c.sub);
+  $('#sTaxRow').hidden = !cur.taxIn;
+  $('#sTaxLbl').textContent = `消費税（${c.rate}%）`; $('#sTax').textContent = yen(c.tax);
+  $('#sTotLbl').textContent = cur.taxIn ? '見積金額（税込）' : '見積金額（税抜）';
+  $('#sTot').textContent = '¥' + yen(c.total);
+  $('#sGai').textContent = yen(c.gai); $('#sRest').textContent = yen(c.rest);
+  const esc = s => String(s).replace(/[&<]/g, ch => ch === '&' ? '&amp;' : '&lt;');
+  $('#sVendors').innerHTML = c.vend.size ? '<div class="hint">外注先ごと（あとで注文書になります）</div>' +
+    [...c.vend].map(([k, v]) => `<div style="display:flex;justify-content:space-between"><span>${esc(k)}${v.labor ? ' <span class="pill">材料支給あり</span>' : ''}</span><span class="num">${yen(v.amt)}</span></div>`).join('') : '';
+}
+
+/* ボタン */
+$('#bBack').onclick = () => { saveDocs(); cur = null; updTitle(); renderList(); refreshLists(); showView('home'); };
+$('#bDel').onclick = () => {
+  if (!confirm(`見積 ${mitsuNo(cur)}（${cur.kenmei || '件名なし'}）を削除します。\n元に戻せません。よろしいですか？`)) return;
+  docs = docs.filter(d => d.id !== cur.id); saveDocs(); cur = null; updTitle(); renderList(); showView('home'); toast('削除しました');
+};
+function copyDoc(sameAnken) {
+  const d = JSON.parse(JSON.stringify(cur));
+  Object.assign(d, { id: uid(), date: todayISO(), status: '作成中', createdAt: Date.now(), updatedAt: Date.now() });
+  if (sameAnken) d.eda = nextEda(d.ankenNo, d.id); else { d.ankenNo = ''; d.eda = 1; }
+  docs.push(d); saveDocs(); openDoc(d.id);
+  toast(sameAnken ? `「版 ${d.eda}」を作りました` : 'コピーしました。案件No.を入れてください');
+  if (!sameAnken) setTimeout(() => $('#fAnken').focus(), 50);
+}
+$('#bCopyVer').onclick = () => { if (checkAnken(cur).lv === 'err') return toast('先に案件No.を正しく入れてください', true); copyDoc(true); };
+$('#bCopyNew').onclick = () => copyDoc(false);
+
+/* ================= 書類の形（PDF・仕上がり表示） ================= */
+const FONT = '"BIZ UDPGothic","BIZ UDPゴシック","Yu Gothic","游ゴシック","Meiryo",sans-serif';
+const COLS = [ // x(mm), 幅
+  { k: 'no', x: 15, w: 9, t: 'No' },
+  { k: 'name', x: 24, w: 103, t: '品　名　・　仕　様' },
+  { k: 'qty', x: 127, w: 14, t: '数量' },
+  { k: 'unit', x: 141, w: 11, t: '単位' },
+  { k: 'price', x: 152, w: 20, t: '単　価' },
+  { k: 'amt', x: 172, w: 23, t: '金　額' },
+];
+const ROW_H = 6, BODY1 = 118, BODYN = 32, TBL_BOTTOM = 268, PAGE_BOTTOM = 282;
+const CAP1 = Math.floor((TBL_BOTTOM - BODY1) / ROW_H), CAPN = Math.floor((TBL_BOTTOM - BODYN) / ROW_H);
+const PT = { name: 9.5, spec: 8.5, note: 8.5 }, NAME_W = 99, SPEC_W = 96, NOTE_W = 172, NOTE_LH = 4.4;
+/* 文字の幅をmmで測って折り返す */
+const MC = document.createElement('canvas').getContext('2d');
+function wrapMM(s, w, pt, b) {
+  MC.font = `${b ? 'bold ' : ''}${pt * 0.3528 * 10}px ${FONT}`;
+  const out = [];
+  for (const para of String(s ?? '').split(/\r?\n/)) {
+    let line = '';
+    for (const ch of para) {
+      if (line && MC.measureText(line + ch).width / 10 > w) { out.push(line); line = ch.trim() ? ch : ''; }
+      else line += ch;
+    }
+    out.push(line);
+  }
+  while (out.length && !out[out.length - 1].trim()) out.pop();
+  return out;
+}
+/* 明細を「1行＝1つ」の並びにする（品目と、その下に続く仕様の行をひとかたまりに） */
+function buildBlocks(d) {
+  const blocks = []; let no = 0;
+  for (const r of d.rows) {
+    if (isBlank(r) && (r.t === 'item' || !r.name.trim())) continue;
+    if (r.t === 'head') {
+      const ls = wrapMM(r.name, NAME_W + 3, PT.name, true);
+      blocks.push(ls.map(t => ({ k: 'head', text: t })));
+      continue;
+    }
+    const nl = wrapMM(r.name, NAME_W, PT.name); if (!nl.length) nl.push('');
+    const b = [{ k: 'item', r, no: ++no, amt: amtOf(r), text: nl[0] }];
+    for (const t of nl.slice(1)) b.push({ k: 'spec', text: t, nm: true, amt: null });
+    for (const t of wrapMM(r.spec, SPEC_W, PT.spec)) b.push({ k: 'spec', text: t, amt: null });
+    blocks.push(b);
+  }
+  return blocks;
+}
+function paginate(d) {
+  const c = calc(d), blocks = buildBlocks(d);
+  const tot = d.taxIn
+    ? [{ k: 'sum', label: '小　計', v: c.sub }, { k: 'sum', label: `消費税（${c.rate}%）`, v: c.tax }, { k: 'sum', label: '合　計', v: c.total, bold: true }]
+    : [{ k: 'sum', label: '合計（税抜）', v: c.sub, bold: true }];
+  const pages = []; let pg = [];
+  const cap = () => (pages.length === 0 ? CAP1 : CAPN) - 1; // 1行は「本頁小計」用に空けておく
+  let lastStart = -1; // いまのページで最後の品目が始まる位置
+  for (const b of blocks) {
+    if (pg.length + b.length <= cap()) { lastStart = pg.length; pg.push(...b); continue; }
+    if (b.length <= cap() && pg.length) { pages.push(pg); pg = [...b]; lastStart = 0; continue; }
+    for (const l of b) { if (pg.length >= cap()) { pages.push(pg); pg = []; } pg.push(l); }
+    lastStart = -1;
+  }
+  if (pg.length + tot.length > cap()) {
+    // 合計だけのページにならないよう、最後の品目を合計と一緒に次のページへ送る
+    if (lastStart > 0) { const moved = pg.splice(lastStart); pages.push(pg); pg = moved; }
+    else { pages.push(pg); pg = []; }
+  }
+  pages.push(pg);
+  const N = pages.length, multi = N > 1;
+  if (multi && d.taxIn) tot[0].label = '小計（全頁）';
+  const sumPage = ls => ls.reduce((a, l) => a + (l.k === 'item' && l.amt != null ? l.amt : 0), 0);
+  // 特記事項
+  const noteLines = d.note && d.note.trim() ? wrapMM(d.note, NOTE_W, PT.note) : [];
+  const noteH = noteLines.length ? 9 + noteLines.length * NOTE_LH + 3 : 0;
+  const out = pages.map((ls, i) => {
+    const lines = [...ls], last = i === N - 1, capAll = i === 0 ? CAP1 : CAPN;
+    if (!last) {
+      while (lines.length < capAll - 1) lines.push({ k: 'blank' });
+      lines.push({ k: 'psub', v: sumPage(ls) });
+      return { kind: 'table', lines };
+    }
+    const tail = (multi ? [{ k: 'psub', v: sumPage(ls) }] : []).concat(tot);
+    const used = lines.length + tail.length;
+    const bodyY = i === 0 ? BODY1 : BODYN;
+    let fit = noteH ? Math.floor((PAGE_BOTTOM - noteH - 5 - bodyY) / ROW_H) : capAll;
+    fit = Math.min(fit, capAll);
+    const noteHere = !noteH || fit >= used;
+    const fillTo = noteHere ? fit : capAll;
+    while (lines.length + tail.length < fillTo) lines.push({ k: 'blank' });
+    lines.push(...tail);
+    return { kind: 'table', lines, note: noteHere && noteLines.length ? noteLines : null };
+  });
+  // 特記事項が入りきらないときは次のページへ
+  const lastP = out[out.length - 1];
+  if (noteLines.length && !lastP.note) {
+    const per = Math.floor((PAGE_BOTTOM - 30 - 12) / NOTE_LH);
+    for (let i = 0; i < noteLines.length; i += per) out.push({ kind: 'note', note: noteLines.slice(i, i + per), cont: i > 0 });
+  }
+  return { pages: out, c };
+}
+const NAVY = '#1d3557', NAVY2 = '#2f4f7a', GRAY = '#6b7480', LINE = '#d6dbe2', LIGHT = '#f3f5f8', SEAL = '#d03a2f';
+const MINCHO = '"BIZ UDPMincho","BIZ UDP明朝 Medium","Yu Mincho","游明朝","MS Mincho",serif';
+function makePainter(g, K) {
+  const P = {
+    font(pt, b, fam) { g.font = `${b ? 'bold ' : ''}${pt * 0.3528 * K}px ${fam || FONT}`; },
+    text(s, x, y, o = {}) {
+      s = String(s ?? ''); if (!s) return;
+      P.font(o.pt || 9, o.b, o.fam); g.fillStyle = o.color || '#1a1f26'; g.textBaseline = 'middle';
+      let w = g.measureText(s).width;
+      const ls = (o.ls || 0) * K; if (ls) w += ls * (s.length - 1);
+      const maxW = o.w ? o.w * K : 0;
+      const sx = maxW && w > maxW ? maxW / w : 1;
+      let px = x * K; if (o.al === 'right') px -= w * sx; else if (o.al === 'center') px -= w * sx / 2;
+      g.save(); g.translate(px, y * K); g.scale(sx, 1); g.textAlign = 'left';
+      if (ls) { let cx = 0; for (const ch of s) { g.fillText(ch, cx, 0); cx += g.measureText(ch).width + ls; } }
+      else g.fillText(s, 0, 0);
+      g.restore();
+      return w * sx / K;
+    },
+    line(x1, y1, x2, y2, lw = 0.2, col = '#000') { g.strokeStyle = col; g.lineWidth = Math.max(1, lw * K); g.beginPath(); g.moveTo(x1 * K, y1 * K); g.lineTo(x2 * K, y2 * K); g.stroke(); },
+    rect(x, y, w, h, lw = 0.25, col = '#000') { g.strokeStyle = col; g.lineWidth = Math.max(1, lw * K); g.strokeRect(x * K, y * K, w * K, h * K); },
+    fill(x, y, w, h, col) { g.fillStyle = col; g.fillRect(x * K, y * K, w * K, h * K); },
+    /* 電子印鑑（丸い認印。名前を縦に並べる） */
+    seal(name, cx, cy, r) {
+      const chars = [...String(name || '').replace(/\s/g, '')].slice(0, 4); if (!chars.length) return;
+      g.save(); g.globalAlpha = 0.9;
+      g.strokeStyle = SEAL; g.lineWidth = 0.55 * K;
+      g.beginPath(); g.arc(cx * K, cy * K, r * K, 0, Math.PI * 2); g.stroke();
+      const n = chars.length, size = Math.min(r * 0.95, (r * 1.55) / n);
+      g.fillStyle = SEAL; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = `bold ${size * K}px ${MINCHO}`;
+      chars.forEach((ch, i) => g.fillText(ch, cx * K, (cy - (n - 1) * size * 0.5 + i * size) * K));
+      g.restore();
+    },
+  };
+  return P;
+}
+function drawTable(P, lines, y0) {
+  const X0 = 15, X1 = 195;
+  P.fill(X0, y0, X1 - X0, ROW_H, NAVY);
+  for (const c of COLS) P.text(c.t, c.x + c.w / 2, y0 + ROW_H / 2, { pt: 8, al: 'center', color: '#fff' });
+  const VX = [24, 127, 141, 152, 172];
+  let y = y0 + ROW_H;
+  lines.forEach((l, i) => {
+    const ym = y + ROW_H / 2, nx = lines[i + 1];
+    if (l.k === 'sum') {
+      if (l.bold) {
+        P.fill(127, y, 68, ROW_H + 1, NAVY);
+        P.text(l.label, 169, ym + 0.5, { pt: 9.5, b: true, al: 'right', color: '#fff', w: 40 });
+        P.text(yen(l.v), 193, ym + 0.5, { pt: 10.5, b: true, al: 'right', color: '#fff', w: 20 });
+      } else {
+        P.text(l.label, 169, ym, { pt: 8.5, al: 'right', color: GRAY, w: 40 });
+        P.text(yen(l.v), 193, ym, { pt: 9, al: 'right', w: 20 });
+        P.line(127, y + ROW_H, 195, y + ROW_H, 0.15, LINE);
+      }
+    } else if (l.k === 'psub') {
+      P.fill(X0, y, X1 - X0, ROW_H, LIGHT);
+      P.text('本頁小計', 169, ym, { pt: 8.5, al: 'right', color: GRAY });
+      P.text(yen(l.v), 193, ym, { pt: 9, al: 'right', w: 20 });
+      P.line(X0, y + ROW_H, X1, y + ROW_H, 0.35, NAVY);
+    } else {
+      if (l.k === 'head') {
+        P.fill(X0, y, X1 - X0, ROW_H, '#e9eef5');
+        P.fill(X0, y, 1, ROW_H, NAVY2);
+        P.text(l.text, 25.5, ym, { pt: PT.name, b: true, color: NAVY, w: NAME_W + 3 });
+      }
+      const cont = nx && nx.k === 'spec';
+      if (!cont) P.line(X0, y + ROW_H, X1, y + ROW_H, 0.15, LINE);
+      if (l.k !== 'head') for (const x of VX) P.line(x, y + 0.8, x, y + ROW_H - 0.8, 0.12, '#e6e9ee');
+      if (l.k === 'item') {
+        const r = l.r;
+        P.text(String(l.no).padStart(2, '0'), 19.5, ym, { pt: 7.5, al: 'center', color: GRAY });
+        P.text(l.text, 25.5, ym, { pt: PT.name, b: true, w: NAME_W + 1 });
+        P.text(qtyStr(num(r.qty)), 139.5, ym, { pt: 9, al: 'right', w: 12 });
+        P.text(r.unit, 146.5, ym, { pt: 8.5, al: 'center', w: 10, color: '#333' });
+        const p = num(r.price);
+        P.text(p == null ? '' : yen(p), 170.5, ym, { pt: 9, al: 'right', w: 18 });
+        P.text(l.amt == null ? '' : yen(l.amt), 193, ym, { pt: 9.5, al: 'right', w: 20 });
+      }
+      if (l.k === 'spec') P.text(l.text, l.nm ? 25.5 : 28.5, ym, { pt: l.nm ? PT.name : PT.spec, b: !!l.nm, color: l.nm ? '#1a1f26' : '#4a525d', w: l.nm ? NAME_W + 1 : SPEC_W + 1 });
+    }
+    y += ROW_H;
+  });
+  const sumStart = lines.findIndex(l => l.k === 'sum');
+  const bodyEnd = sumStart < 0 ? y : y0 + ROW_H * (1 + sumStart);
+  P.line(X0, bodyEnd, X1, bodyEnd, 0.4, NAVY);
+  return sumStart < 0 ? y : y + 1;
+}
+function drawNote(P, lines, y, title) {
+  const h = 9 + lines.length * NOTE_LH + 3;
+  P.fill(15, y, 180, h, LIGHT);
+  P.fill(15, y, 1, h, NAVY);
+  P.text(title, 19, y + 4.5, { pt: 8.5, b: true, color: NAVY });
+  lines.forEach((s, i) => P.text(s, 19.5, y + 10.5 + i * NOTE_LH, { pt: PT.note, color: '#333', w: NOTE_W + 2 }));
+  return y + h;
+}
+function renderPage(d, pg, pi, N, c, dpi = 200) {
+  const K = dpi / 25.4;
+  const cv = document.createElement('canvas'); cv.width = Math.round(210 * K); cv.height = Math.round(297 * K);
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+  const P = makePainter(g, K);
+  const last = pi === N - 1;
+  P.fill(0, 0, 210, 3, NAVY);
+  let tableY;
+  if (pi === 0) {
+    P.text('御見積書', 15, 17, { pt: 22, b: true, color: NAVY, ls: 2.2 });
+    P.text('QUOTATION', 15.3, 25, { pt: 7.5, color: GRAY, ls: 1.2 });
+    // 右上：見積No・日付
+    [['見積No.', mitsuNo(d)], ['見積日', dateJa(d.date)]].forEach(([lb, v], i) => {
+      const y = 13 + i * 6.5;
+      P.text(lb, 140, y, { pt: 7.5, color: GRAY });
+      P.text(v, 195, y, { pt: 9, al: 'right', w: 40 });
+      P.line(140, y + 3, 195, y + 3, 0.15, LINE);
+    });
+    // 宛先
+    P.text(`${d.toName || ''}`, 15, 39, { pt: 15, b: true, w: 80 });
+    const nw = Math.min(80, (() => { P.font(15, true); return g.measureText(d.toName || '').width / K; })());
+    P.text(d.honor || '', 15 + nw + 3, 39.6, { pt: 11, b: true });
+    P.line(15, 43.5, 112, 43.5, 0.5, NAVY);
+    P.text('下記の通り御見積申し上げます。', 15, 48.5, { pt: 8, color: GRAY });
+    const info = [['件名', d.kenmei]];
+    if (d.endClient) info.push(['客先', d.endClient + (/様$/.test(d.endClient) ? '' : '　様')]);
+    info.push(['工事場所', d.basho], ['納入期日', d.nouki], ['取引方法', d.torihiki], ['有効期限', d.yuko]);
+    let y = 52;
+    for (const [lb, v] of info) {
+      P.text(lb, 15, y + 3.2, { pt: 7.5, color: GRAY });
+      P.text(v, 32, y + 3.2, { pt: 9, w: 79 });
+      P.line(15, y + 6.2, 112, y + 6.2, 0.15, LINE);
+      y += 6.2;
+    }
+    // 自社
+    const cx = 122;
+    P.text(set.company, cx, 48, { pt: 11, b: true, color: NAVY, w: 73 });
+    P.text(`${set.zip}　${set.addr}`, cx, 54, { pt: 7.8, color: '#333', w: 73 });
+    P.text(`TEL ${set.tel}　FAX ${set.fax}`, cx, 58.3, { pt: 7.8, color: '#333', w: 73 });
+    if (set.invoice) P.text(`登録番号 ${set.invoice}`, cx, 62.6, { pt: 7.8, color: '#333', w: 73 });
+    if (set.kyoka) P.text(set.kyoka, cx, 67, { pt: 6.6, color: GRAY, w: 73 });
+    if (set.gyoshu) P.text(set.gyoshu, cx, 70.6, { pt: 6.6, color: GRAY, w: 73 });
+    if (d.tanto) P.text(`担当　${d.tanto}`, cx, 76, { pt: 8, w: 35 });
+    // 検印・担当印
+    [['検印', set.sealKen], ['担当印', set.sealTan]].forEach(([lb, on], i) => {
+      const bx = 159 + i * 18;
+      P.fill(bx, 80, 18, 4.5, LIGHT);
+      P.rect(bx, 80, 18, 19, 0.15, '#b9c0ca');
+      P.line(bx, 84.5, bx + 18, 84.5, 0.15, '#b9c0ca');
+      P.text(lb, bx + 9, 82.3, { pt: 6.8, al: 'center', color: GRAY });
+      if (on) P.seal(set.sealName, bx + 9, 91.8, 5.9);
+    });
+    // 見積金額
+    P.fill(15, 92, 97, 14, NAVY);
+    P.text(d.taxIn ? '御見積金額' : '御見積金額', 19, 97, { pt: 9, b: true, color: '#fff' });
+    P.text(d.taxIn ? '（消費税込）' : '（消費税別）', 19, 101.8, { pt: 7, color: '#c9d3e1' });
+    P.text(`¥${yen(c.total)}－`, 108, 99, { pt: 17, b: true, al: 'right', color: '#fff', w: 62 });
+    tableY = BODY1 - ROW_H;
+  } else {
+    P.text('御見積書', 15, 14, { pt: 13, b: true, color: NAVY, ls: 1 });
+    P.text('（つづき）', 38, 14.4, { pt: 8.5, color: GRAY });
+    P.text(`見積No. ${mitsuNo(d)}　${d.toName || ''} ${d.honor || ''}`, 195, 14.4, { pt: 8.5, al: 'right', color: '#333', w: 120 });
+    P.line(15, 19, 195, 19, 0.2, LINE);
+    tableY = BODYN - ROW_H;
+  }
+  if (pg.kind === 'note') {
+    drawNote(P, pg.note, tableY, pg.cont ? '特記事項（つづき）' : '特記事項');
+  } else {
+    const yEnd = drawTable(P, pg.lines, tableY);
+    if (pg.note) drawNote(P, pg.note, yEnd + 5, '特記事項');
+    else if (!last) P.text('次のページへ続く →', 195, yEnd + 4, { pt: 7.5, al: 'right', color: GRAY });
+  }
+  P.line(15, 287, 195, 287, 0.15, LINE);
+  P.text(set.company, 15, 290.5, { pt: 7, color: GRAY });
+  P.text(N > 1 ? `${pi + 1} / ${N}` : '', 195, 290.5, { pt: 7.5, al: 'right', color: GRAY });
+  return cv;
+}
+function renderAll(d, dpi) { const { pages, c } = paginate(d); return pages.map((pg, i) => renderPage(d, pg, i, pages.length, c, dpi)); }
+
+/* ================= PDF ================= */
+const enc = new TextEncoder();
+const toBlob = (cv, type, q) => new Promise(res => cv.toBlob(res, type, q));
+async function buildPdf(canvases, title) {
+  const chunks = [], offs = []; let pos = 0;
+  const add = x => { const u = typeof x === 'string' ? enc.encode(x) : x; chunks.push(u); pos += u.length; };
+  const obj = (n, body) => { offs[n] = pos; add(`${n} 0 obj\n`); (Array.isArray(body) ? body : [body]).forEach(add); add('\nendobj\n'); };
+  add(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34, 0x0A, 0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
+  const n = canvases.length, W = 595.28, H = 841.89;
+  const info = 3 + n * 3;
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, `<< /Type /Pages /Kids [${canvases.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] /Count ${n} >>`);
+  for (let i = 0; i < n; i++) {
+    const cv = canvases[i], pn = 3 + i * 3;
+    const jpg = new Uint8Array(await (await toBlob(cv, 'image/jpeg', 0.9)).arrayBuffer());
+    const content = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${pn + 2} 0 R >> >> /Contents ${pn + 1} 0 R >>`);
+    obj(pn + 1, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+    obj(pn + 2, [`<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`, jpg, '\nendstream']);
+  }
+  const hex = s => '<FEFF' + [...s].map(ch => { const c = ch.codePointAt(0); return c > 0xFFFF ? '' : c.toString(16).padStart(4, '0'); }).join('').toUpperCase() + '>';
+  obj(info, `<< /Title ${hex(title || '御見積書')} /Producer (mitsumori) >>`);
+  const total = info + 1, xref = pos;
+  let x = `xref\n0 ${total}\n0000000000 65535 f \n`;
+  for (let i = 1; i < total; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+  add(x + `trailer\n<< /Size ${total} /Root 1 0 R /Info ${info} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(chunks, { type: 'application/pdf' });
+}
+
+/* ================= Excel（xlsxを自前で組み立てる） ================= */
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const xmlEsc = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files) {
+  const parts = [], central = []; let offset = 0; const d = new Date();
+  const dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const dosDate = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  for (const f of files) {
+    const name = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint16(10, dosTime, true); h.setUint16(12, dosDate, true); h.setUint32(14, crc, true);
+    h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    parts.push(h.buffer, name, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+    c.setUint16(12, dosTime, true); c.setUint16(14, dosDate, true); c.setUint32(16, crc, true);
+    c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
+    central.push(c.buffer, name); offset += 30 + name.length + data.length;
+  }
+  const cdSize = central.reduce((a, b) => a + b.byteLength, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cdSize, true); e.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, e.buffer], { type: XLSX_MIME });
+}
+const XL_FONT = 'BIZ UDPゴシック';
+function xlStyles() {
+  const fonts = ['<font><sz val="11"/><name val="游ゴシック"/><family val="2"/><charset val="128"/></font>'];
+  const fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'];
+  const borders = ['<border><left/><right/><top/><bottom/><diagonal/></border>'];
+  const xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
+  const idx = (a, x) => { let i = a.indexOf(x); if (i < 0) { a.push(x); i = a.length - 1; } return i; };
+  const FMT = { money: 176, yen: 177, qty: 178 };
+  const side = (tag, s) => !s ? `<${tag}/>` : `<${tag} style="${s === 'hair' ? 'thin' : s}"><color rgb="${s === 'hair' ? 'FF999999' : 'FF000000'}"/></${tag}>`;
+  const cache = new Map();
+  return {
+    s(o = {}) {
+      const key = JSON.stringify(o); if (cache.has(key)) return cache.get(key);
+      const fi = idx(fonts, `<font>${o.b ? '<b/>' : ''}${o.u ? '<u/>' : ''}<sz val="${o.sz || 10}"/>${o.gray ? '<color rgb="FF555555"/>' : ''}<name val="${XL_FONT}"/><family val="3"/><charset val="128"/></font>`);
+      const fl = o.fill ? idx(fills, `<fill><patternFill patternType="solid"><fgColor rgb="${o.fill}"/><bgColor indexed="64"/></patternFill></fill>`) : 0;
+      const b = o.bd === 'all' ? { l: 'thin', r: 'thin', t: 'thin', b: 'thin' } : (o.bd || {});
+      const bi = idx(borders, `<border>${side('left', b.l)}${side('right', b.r)}${side('top', b.t)}${side('bottom', b.b)}<diagonal/></border>`);
+      const al = `<alignment${o.indent ? ' horizontal="left" indent="' + o.indent + '"' : o.h ? ` horizontal="${o.h}"` : ''} vertical="${o.v || 'center'}"${o.wrap ? ' wrapText="1"' : ''}${o.shrink ? ' shrinkToFit="1"' : ''}/>`;
+      const id = idx(xfs, `<xf numFmtId="${o.fmt ? FMT[o.fmt] : 0}" fontId="${fi}" fillId="${fl}" borderId="${bi}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">${al}</xf>`);
+      cache.set(key, id); return id;
+    },
+    xml() {
+      return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+        '<numFmts count="3"><numFmt numFmtId="176" formatCode="#,##0;&quot;△&quot;#,##0"/><numFmt numFmtId="177" formatCode="&quot;¥&quot;#,##0&quot;－&quot;;&quot;¥△&quot;#,##0&quot;－&quot;"/><numFmt numFmtId="178" formatCode="#,##0.##;&quot;△&quot;#,##0.##"/></numFmts>' +
+        `<fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="${borders.length}">${borders.join('')}</borders>` +
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+        `<cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="標準" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    },
+  };
+}
+const colName = c => { let s = ''; while (c > 0) { const m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = Math.floor((c - 1) / 26); } return s; };
+function buildXlsx(d) {
+  const c = calc(d), S = xlStyles(), cells = new Map(), merges = [], heights = {};
+  const put = (r, col, v, s, f) => cells.set(r * 100 + col, { r, col, v, s, f });
+  const putM = (r, c1, c2, v, s, f) => { put(r, c1, v, s, f); for (let k = c1 + 1; k <= c2; k++) put(r, k, null, s); if (c2 > c1) merges.push(`${colName(c1)}${r}:${colName(c2)}${r}`); };
+  // A:No B:品名・仕様 C:数量 D:単位 E:単価 F:金額
+  const widths = [8.5, 58, 8, 6.5, 12, 14], LC = 6;
+  heights[1] = 34;
+  putM(1, 1, LC, '御　見　積　書', S.s({ sz: 18, b: true, h: 'center' }));
+  put(2, 5, '見積No.', S.s({ sz: 9, h: 'right', gray: true })); put(2, 6, mitsuNo(d), S.s({ sz: 9, h: 'right' }));
+  put(3, 5, '見積日', S.s({ sz: 9, h: 'right', gray: true })); put(3, 6, dateJa(d.date), S.s({ sz: 9, h: 'right', shrink: true }));
+  heights[4] = 26;
+  putM(4, 1, 2, `${d.toName || ''}　${d.honor || ''}`, S.s({ sz: 14, b: true, shrink: true, bd: { b: 'thin' } }));
+  putM(5, 1, 2, '下記の通り御見積申し上げます。', S.s({ sz: 9, gray: true }));
+  const info = [['件　名', d.kenmei]];
+  if (d.endClient) info.push(['客　先', d.endClient + (/様$/.test(d.endClient) ? '' : '　様')]);
+  info.push(['工事場所', d.basho], ['納入期日', d.nouki], ['取引方法', d.torihiki], ['有効期限', d.yuko]);
+  const comp = [[set.company, { sz: 11, b: true }], [`${set.zip}　${set.addr}`, {}], [`TEL ${set.tel}　FAX ${set.fax}`, {}],
+    [set.invoice ? `登録番号 ${set.invoice}` : '', {}], [set.kyoka, { sz: 8 }], [set.gyoshu, { sz: 8 }], [d.tanto ? `担当 ${d.tanto}` : '', {}]];
+  let r = 6;
+  for (let i = 0; i < Math.max(info.length, comp.length); i++, r++) {
+    if (info[i]) { put(r, 1, info[i][0], S.s({ sz: 8, gray: true, bd: { b: 'hair' } })); put(r, 2, info[i][1] || '', S.s({ sz: 10, shrink: true, bd: { b: 'hair' } })); }
+    if (comp[i] && comp[i][0]) putM(r, 3, LC, comp[i][0], S.s(Object.assign({ sz: 9, shrink: true }, comp[i][1])));
+  }
+  r++;
+  heights[r] = 30;
+  put(r, 1, d.taxIn ? '御見積金額（税込）' : '御見積金額（税抜）', S.s({ sz: 10, b: true, wrap: true, bd: { l: 'medium', t: 'medium', b: 'medium' } }));
+  const amtRow = r;
+  put(r, 2, null, S.s({ sz: 16, b: true, h: 'right', fmt: 'yen', bd: { r: 'medium', t: 'medium', b: 'medium' } }));
+  r += 2;
+  const head = r;
+  const hs = S.s({ sz: 9, h: 'center', fill: 'FFE9EDF2', bd: 'all' });
+  ['No', '品　名　・　仕　様', '数量', '単位', '単　価', '金　額'].forEach((t, i) => put(r, i + 1, t, hs));
+  heights[r] = 20; r++;
+  const first = r;
+  // 縦線は細線、横線はうすい線（仕様の行は品目と一続きに見えるように）
+  const B = (top) => ({ l: 'thin', r: 'thin', t: top ? 'hair' : null, b: null });
+  const st = (o, top) => S.s(Object.assign({ bd: B(top) }, o));
+  const amtF = rr => `IF(AND(ISNUMBER(C${rr}),ISNUMBER(E${rr})),ROUNDDOWN(C${rr}*E${rr},0),"")`;
+  for (const blk of buildBlocks(d)) {
+    blk.forEach((l, j) => {
+      const top = j === 0;
+      heights[r] = l.k === 'spec' && !l.nm ? 16 : 19;
+      if (l.k === 'head') {
+        put(r, 1, null, st({ fill: 'FFF4F6F9' }, top)); put(r, 2, l.text, st({ sz: 10, b: true, fill: 'FFF4F6F9' }, top));
+        for (let k = 3; k <= LC; k++) put(r, k, null, st({ fill: 'FFF4F6F9' }, top));
+      } else if (l.k === 'item') {
+        const q = num(l.r.qty), p = num(l.r.price);
+        put(r, 1, l.no, st({ sz: 9, h: 'center', gray: true }, top)); put(r, 2, l.text, st({ sz: 10 }, top));
+        put(r, 3, q, st({ sz: 10, h: 'right' }, top)); put(r, 4, l.r.unit, st({ sz: 9, h: 'center', shrink: true }, top));
+        put(r, 5, p, st({ sz: 10, h: 'right', fmt: 'money' }, top)); put(r, 6, l.amt == null ? '' : l.amt, st({ sz: 10, h: 'right', fmt: 'money' }, top), amtF(r));
+      } else {
+        put(r, 1, null, st({}, top)); put(r, 2, l.text, st(l.nm ? { sz: 10 } : { sz: 9, gray: true, indent: 1 }, top));
+        for (let k = 3; k <= LC; k++) put(r, k, null, st({ h: 'right', fmt: 'money' }, top));
+      }
+      r++;
+    });
+  }
+  while (r < first + 12) { heights[r] = 19; for (let k = 1; k <= LC; k++) put(r, k, null, st({}, true)); r++; }
+  const lastItem = r - 1;
+  const sL = S.s({ sz: 10, h: 'right', bd: 'all' }), sM = S.s({ sz: 10, h: 'right', bd: 'all', fmt: 'money' }),
+    sLb = S.s({ sz: 11, b: true, h: 'right', bd: 'all' }), sTb = S.s({ sz: 11, b: true, h: 'right', bd: 'all', fmt: 'money' });
+  let totR; const topLine = r;
+  if (d.taxIn) {
+    putM(r, 3, 5, '小　計', sL); put(r, 6, c.sub, sM, `SUM(F${first}:F${lastItem})`); heights[r] = 20; const sr = r; r++;
+    putM(r, 3, 5, `消費税（${c.rate}%）`, sL); put(r, 6, c.tax, sM, `ROUNDDOWN(F${sr}*${c.rate}/100,0)`); heights[r] = 20; r++;
+    putM(r, 3, 5, '合　計', sLb); put(r, 6, c.total, sTb, `F${sr}+F${sr + 1}`); heights[r] = 22; totR = r; r++;
+  } else {
+    putM(r, 3, 5, '合計（税抜）', sLb); put(r, 6, c.sub, sTb, `SUM(F${first}:F${lastItem})`); heights[r] = 22; totR = r; r++;
+  }
+  put(topLine, 1, null, S.s({ bd: { t: 'thin' } })); put(topLine, 2, null, S.s({ bd: { t: 'thin' } }));
+  const ac = cells.get(amtRow * 100 + 2); ac.v = c.total; ac.f = `F${totR}`;
+  // 特記事項
+  const noteLines = d.note && d.note.trim() ? wrapMM(d.note, NOTE_W, PT.note) : [];
+  if (noteLines.length) {
+    r++;
+    put(r, 1, '特記事項', S.s({ sz: 9, b: true })); heights[r] = 18; r++;
+    noteLines.forEach((s, i) => {
+      const bd = { l: 'thin', r: 'thin', t: i === 0 ? 'thin' : null, b: i === noteLines.length - 1 ? 'thin' : null };
+      putM(r, 1, LC, s, S.s({ sz: 9, bd })); heights[r] = 15; r++;
+    });
+  }
+  const lastRow = r;
+  const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', NSR = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const byRow = new Map();
+  for (const x of cells.values()) { if (!byRow.has(x.r)) byRow.set(x.r, []); byRow.get(x.r).push(x); }
+  let rowsXml = '';
+  for (let rr = 1; rr <= lastRow; rr++) {
+    const list = (byRow.get(rr) || []).sort((a, b) => a.col - b.col);
+    const ht = heights[rr] ? ` ht="${heights[rr]}" customHeight="1"` : '';
+    if (!list.length && !ht) continue;
+    rowsXml += `<row r="${rr}"${ht}>` + list.map(x => {
+      const ref = colName(x.col) + rr, s = x.s ? ` s="${x.s}"` : '';
+      if (x.f) {
+        const isNum = typeof x.v === 'number';
+        return `<c r="${ref}"${s}${isNum ? '' : ' t="str"'}><f>${xmlEsc(x.f)}</f><v>${isNum ? x.v : ''}</v></c>`;
+      }
+      if (x.v == null || x.v === '') return `<c r="${ref}"${s}/>`;
+      if (typeof x.v === 'number') return `<c r="${ref}"${s}><v>${x.v}</v></c>`;
+      return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xmlEsc(x.v)}</t></is></c>`;
+    }).join('') + '</row>';
+  }
+  const L = colName(LC);
+  const sheet = HEAD + `<worksheet xmlns="${NS}" xmlns:r="${NSR}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${L}${lastRow}"/>` +
+    '<sheetViews><sheetView showGridLines="0" tabSelected="1" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="18"/>' +
+    `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>` +
+    `<sheetData>${rowsXml}</sheetData>` +
+    (merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '') +
+    '<printOptions horizontalCentered="1"/><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' +
+    '<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;C&amp;P / &amp;N</oddFooter></headerFooter></worksheet>';
+  const SN = '見積書';
+  const files = [
+    { name: '[Content_Types].xml', data: HEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+    { name: '_rels/.rels', data: HEAD + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${NSR}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name: 'xl/workbook.xml', data: HEAD + `<workbook xmlns="${NS}" xmlns:r="${NSR}"><bookViews><workbookView/></bookViews><sheets><sheet name="${SN}" sheetId="1" r:id="rId1"/></sheets>` +
+      `<definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'${SN}'!$A$1:$${L}$${lastRow}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">'${SN}'!$${head}:$${head}</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', data: HEAD + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${NSR}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${NSR}/styles" Target="styles.xml"/></Relationships>` },
+    { name: 'xl/styles.xml', data: S.xml() },
+    { name: 'xl/worksheets/sheet1.xml', data: sheet },
+  ];
+  return zipStore(files);
+}
+
+/* ================= 書き出し ================= */
+const safe = s => String(s || '').replace(/[\\/:*?"<>|\r\n\t]/g, '_').trim();
+function fileBase(d) { return ['見積書', mitsuNo(d), safe(d.toName).slice(0, 20), safe(d.kenmei).slice(0, 24)].filter(Boolean).join('_'); }
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function readyToExport() {
+  const ck = checkAnken(cur);
+  if (ck.lv === 'err') { toast('案件No.を確かめてください：' + ck.msg, true); $('#fAnken').focus(); return false; }
+  if (!cur.toName.trim()) { toast('宛先を入れてください', true); $('[data-k="toName"]').focus(); return false; }
+  if (!cur.rows.some(r => r.t === 'item' && !isBlank(r))) { toast('明細を1行以上入れてください', true); return false; }
+  return true;
+}
+/* 携帯：できたファイルは「送る・保存する」（メール・LINE・ファイルに保存）で渡す。パソコン：ダウンロード */
+const IS_MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+async function shareFiles(files) {
+  if (navigator.canShare && navigator.canShare({ files })) {
+    try { await navigator.share({ files }); return true; }
+    catch (e) { if (e.name === 'AbortError') return false; toast('送れなかったので保存します'); }
+  }
+  files.forEach(f => download(f, f.name)); toast('ダウンロードしました'); return true;
+}
+function deliver(files, label, after) {
+  if (!IS_MOBILE) { files.forEach(f => download(f, f.name)); toast(`${label}を作りました（ダウンロードフォルダ）`); if (after) after(); return; }
+  const kb = f => f.size > 1048576 ? (f.size / 1048576).toFixed(1) + 'MB' : Math.ceil(f.size / 1024) + 'KB';
+  $('#mbox').innerHTML = `<h2>${label}ができました</h2><p class="hint" style="margin:0 0 12px">${files.map(f => `${escA(f.name)}（${kb(f)}）`).join('<br>')}</p>` +
+    '<div style="display:grid;gap:8px"><button class="pri" id="dShare" style="padding:12px">📤 送る・保存する<br><span style="font-size:12px;opacity:.85">メール・LINE・「ファイル」に保存など</span></button><button id="dClose" style="padding:10px">閉じる</button></div>';
+  $('#modal').hidden = false;
+  $('#dShare').onclick = async () => { if (await shareFiles(files)) { closeModal(); if (after) after(); } };
+  $('#dClose').onclick = closeModal;
+}
+async function exportPdf() {
+  if (!readyToExport()) return;
+  const blob = await buildPdf(renderAll(cur, 200), `御見積書 ${mitsuNo(cur)}`);
+  window.__last = { pdf: blob };
+  deliver([new File([blob], fileBase(cur) + '.pdf', { type: 'application/pdf' })], 'PDF');
+}
+function exportXlsx() {
+  if (!readyToExport()) return;
+  const blob = buildXlsx(cur);
+  window.__last = { xlsx: blob };
+  deliver([new File([blob], fileBase(cur) + '.xlsx', { type: XLSX_MIME })], 'Excel');
+}
+$('#bPdf').onclick = exportPdf;
+$('#bXlsx').onclick = exportXlsx;
+$('#bPreview').onclick = () => {
+  const urls = renderAll(cur, 110).map(cv => cv.toDataURL('image/png'));
+  $('#mbox').innerHTML = `<div class="toolbar"><h2 style="margin:0">仕上がり（${urls.length}ページ）</h2><div class="sp"></div><button class="pri" id="mPdf">PDFを作る</button><button class="pri" id="mXlsx">Excelを作る</button><button id="mClose">閉じる</button></div>` +
+    `<div class="pages">${urls.map(u => `<img src="${u}" alt="見積書のページ">`).join('')}</div>`;
+  $('#modal').hidden = false;
+  $('#mClose').onclick = closeModal; $('#mPdf').onclick = exportPdf; $('#mXlsx').onclick = exportXlsx;
+};
+function closeModal() { $('#modal').hidden = true; $('#mbox').innerHTML = ''; }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) closeModal(); });
+
+/* ================= 控え（バックアップ） ================= */
+$('#bBackup').onclick = () => {
+  const data = { app: 'mitsumori', ver: 1, savedAt: new Date().toISOString(), settings: set, docs };
+  const d = new Date();
+  const name = `見積アプリ_控え_${IS_MOBILE ? '携帯_' : ''}${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}.json`;
+  const file = new File([JSON.stringify(data, null, 1)], name, { type: 'application/json' });
+  deliver([file], '控え', () => {
+    try { localStorage.setItem(LS_BK, JSON.stringify(Date.now())); } catch (e) { }
+    renderList();
+    if (!IS_MOBILE) toast('控えを保存しました（ダウンロードフォルダ）。共有フォルダなどに移しておいてください');
+  });
+};
+$('#bRestore').onclick = () => $('#fRestore').click();
+$('#fRestore').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let data; try { data = JSON.parse(await f.text()); } catch (er) { return toast('読み込めませんでした（形式が違います）', true); }
+  if (!data || data.app !== 'mitsumori' || !Array.isArray(data.docs)) return toast('見積アプリの控えではないようです', true);
+  let add = 0, upd = 0;
+  for (const d of data.docs) {
+    const i = docs.findIndex(x => x.id === d.id);
+    if (i < 0) { docs.push(d); add++; } else if ((d.updatedAt || 0) > (docs[i].updatedAt || 0)) { docs[i] = d; upd++; }
+  }
+  if (data.settings && confirm('控えに入っている会社情報の設定も読み込みますか？')) { set = Object.assign({}, DEFAULT_SET, data.settings); saveSet(); }
+  saveDocs(); refreshLists(); renderList(); toast(`読み込みました（新しく${add}件・更新${upd}件）`);
+};
+
+/* ================= 設定 ================= */
+$('#bSettings').onclick = () => {
+  const F = [['company', '会社名'], ['zip', '郵便番号'], ['addr', '住所'], ['tel', '電話'], ['fax', 'FAX'], ['invoice', 'インボイス登録番号'], ['kyoka', '建設業許可'], ['gyoshu', '業種'],
+    ['tanto', '担当者（新しい見積に入る名前）'], ['torihiki', '取引方法（はじめの値）'], ['yuko', '有効期限（はじめの値）'], ['taxRate', '消費税率（%）'],
+    ['sealName', '電子印鑑の名前（PDFの印）']];
+  $('#mbox').innerHTML = '<h2>会社情報の設定</h2><div class="setform">' +
+    F.map(([k, l]) => `<label>${l}</label><input data-s="${k}" value="${escA(set[k])}">`).join('') +
+    `<label>日付の書き方</label><label style="text-align:left;color:inherit"><input type="checkbox" data-s="wareki"${set.wareki ? ' checked' : ''}> 和暦（令和◯年）で書く</label>` +
+    `<label>電子印鑑を押す欄</label><div style="display:flex;gap:16px"><label style="color:inherit"><input type="checkbox" data-s="sealKen"${set.sealKen ? ' checked' : ''}> 検印</label><label style="color:inherit"><input type="checkbox" data-s="sealTan"${set.sealTan ? ' checked' : ''}> 担当印</label></div></div>` +
+    '<div class="toolbar" style="margin:14px 0 0"><div class="sp"></div><button id="sCancel">やめる</button><button class="pri" id="sOk">保存する</button></div>';
+  $('#modal').hidden = false;
+  $('#sCancel').onclick = closeModal;
+  $('#sOk').onclick = () => {
+    for (const el of $$('[data-s]')) { const k = el.dataset.s; set[k] = el.type === 'checkbox' ? el.checked : (k === 'taxRate' ? (num(el.value) || 10) : el.value.trim()); }
+    saveSet(); closeModal(); if (cur) updTotals(); toast('設定を保存しました');
+  };
+};
+
+/* ================= 起動 ================= */
+window.addEventListener('beforeunload', () => { clearTimeout(tSave); if (cur) saveDocs(); });
+window.__app = { paginate, renderAll, buildXlsx, buildPdf, calc, checkAnken, get docs() { return docs; }, get cur() { return cur; } };
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { clearTimeout(tSave); if (cur) saveDocs(); } });
+window.addEventListener('pagehide', () => { clearTimeout(tSave); if (cur) saveDocs(); });
+refreshLists(); renderList(); showView('home');
+</script>
+</body>
+</html>
