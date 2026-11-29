@@ -2,8 +2,8 @@
    ・ネットにつながっているときは、いつも最新の画面を取りに行き、控えを端末に残す
    ・つながっていないときは、端末に残した控えで開く
    ※見積のデータはここでは扱わない（端末の中の別の場所に保存されている） */
-const CACHE = 'mitsumori-v1';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const CACHE = 'mitsumori-v2';
+const FILES = ['./', './index.html', './hanshi-template.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

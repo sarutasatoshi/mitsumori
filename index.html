@@ -83,6 +83,35 @@ textarea{width:100%;min-height:70px;resize:vertical}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#263241;color:#fff;padding:9px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90vw}
 #toast.show{opacity:1}#toast.err{background:var(--err)}
 @media print{body{display:none}}
+/* ===== 案件（半紙） ===== */
+[hidden]{display:none!important}
+.tabs{display:flex;gap:4px}
+.tabs button{border-radius:18px;padding:5px 14px}
+.tabs button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.hs{border-top:1px solid #e6eaef;padding-top:10px;margin-top:10px}
+.hs:first-of-type{border-top:none;padding-top:0;margin-top:0}
+.hrow{display:flex;flex-wrap:wrap;gap:8px 12px;margin-bottom:8px;align-items:flex-end}
+.fld{display:flex;flex-direction:column;flex:1 1 220px;min-width:0}
+.fld>span{font-size:12px;color:var(--sub);margin-bottom:2px}
+.fld.s{flex:0 1 120px}.fld.xs{flex:0 1 80px}.fld.w{flex:3 1 360px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border-radius:16px;padding:5px 12px;background:#fff}
+.chip.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.chip.on::before{content:'✓ '}
+.vt{width:100%;border-collapse:collapse}
+.vt th{font-weight:normal;font-size:12px;color:var(--sub);text-align:left;padding:3px}
+.vt td{padding:3px;border-top:1px solid #e3e8ee;vertical-align:middle}
+.vt input[type=text],.vt input:not([type]){width:100%}
+.vt .src{font-size:11px;color:#1e7a3c}
+.vt td.ro{padding-left:8px}
+.docs h3{font-size:13px;margin:12px 0 6px;color:var(--sub);font-weight:normal;display:flex;align-items:center;gap:8px}
+.docs h3:first-child{margin-top:0}
+.ditem{display:flex;align-items:center;gap:10px;border:1px solid var(--bd);border-radius:8px;padding:7px 10px;margin-bottom:6px;cursor:pointer;background:#fff}
+.ditem:hover{border-color:var(--pri);background:var(--pri2)}
+.ditem .dn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ditem .ds{color:var(--sub);font-size:12px;white-space:nowrap}
+.ankLink{margin-top:4px;font-size:12px;background:#eef6ee;border:1px solid #cfe5d2;border-radius:6px;padding:5px 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cnt{font-size:11px;color:var(--sub)}.cnt.over{color:var(--err);font-weight:bold}
 /* ===== 携帯の幅 ===== */
 @media(max-width:760px){
   body{font-size:15px}
@@ -138,6 +167,18 @@ textarea{width:100%;min-height:70px;resize:vertical}
   .setform{grid-template-columns:minmax(0,1fr)}
   .setform label{text-align:left}
   #mbox .toolbar h2{width:100%}
+  .tabs button{padding:5px 10px;font-size:13px}
+  table.list.al td:nth-child(5){font-weight:normal;color:var(--sub);font-size:13px}
+  table.list.al td:nth-child(6){display:block;grid-column:1 / 3;font-size:12px;color:var(--sub)}
+  .fld,.fld.s,.fld.w{flex:1 1 100%}
+  .fld.xs{flex:1 1 40%}
+  .vt thead{display:none}
+  .vt,.vt tbody{display:block}
+  .vt tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;border:1px solid var(--bd);border-radius:8px;padding:8px;margin-bottom:8px}
+  .vt td{border:none;padding:0;display:block}
+  .vt td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--sub)}
+  .vt td.vn,.vt td.vb{grid-column:1 / 3}
+  #editA .toolbar button{flex:1 1 auto}
 }
 </style>
 </head>
@@ -146,8 +187,105 @@ textarea{width:100%;min-height:70px;resize:vertical}
   <h1 id="hTitle">見積アプリ</h1>
   <span id="saved"></span>
   <div class="sp"></div>
-  <button id="bSettings">会社情報の設定</button>
+  <div class="tabs" id="tabs"><button data-tab="homeA">案件（半紙）</button><button data-tab="home">見積</button></div>
+  <button id="bSettings">設定</button>
 </header>
+
+<main id="homeA" hidden>
+  <div class="toolbar">
+    <button class="pri" id="bNewA">＋ 新しい半紙</button>
+    <input id="qA" placeholder="管理番号・依頼者・現場・工事名称で探す" style="width:300px">
+    <select id="fTantoA"><option value="">すべての担当</option></select>
+    <div class="sp"></div>
+    <button id="bImportA" title="携帯から送られてきた半紙（.json）を取り込みます">メールの半紙を取り込む</button>
+    <input type="file" id="fImportA" accept=".json,application/json" multiple hidden>
+  </div>
+  <table class="list al">
+    <thead><tr><th>管理番号</th><th>受付日</th><th>工事名称</th><th>依頼者</th><th>担当</th><th>書類</th><th></th></tr></thead>
+    <tbody id="listA"></tbody>
+  </table>
+  <p id="emptyA" class="empty" hidden></p>
+</main>
+
+<main id="editA" hidden>
+  <div class="toolbar">
+    <button id="bBackA">← 一覧へ</button>
+    <div class="sp"></div>
+    <button id="bPrevA">仕上がりを見る</button>
+    <button class="pri" id="bPdfA">PDF</button>
+    <button class="pri" id="bXlsxA">Excel</button>
+    <button class="pri" id="bSendA">総務へ送る</button>
+    <button id="bFolderA" title="パソコンの共有フォルダなどに、半紙のPDFとExcelを保存します">フォルダに保存</button>
+    <button class="danger" id="bDelA">削除</button>
+  </div>
+  <div class="grid2">
+    <div class="card" id="hanshiForm">
+      <h2>新規案件登録用紙（半紙）</h2>
+      <div class="hs">
+        <div class="hrow">
+          <label class="fld s"><span>管理番号</span><input data-a="no" inputmode="numeric" maxlength="8" placeholder="例 20261303"></label>
+          <div class="fld"><span>区分</span><div class="chips" data-chip="kubun" data-one="1"></div></div>
+        </div>
+        <div id="noMsg" class="msg"></div>
+        <div class="hrow">
+          <label class="fld s"><span>1. 受付日</span><input type="date" data-a="uketsuke"></label>
+          <div class="fld w"><span>案件担当者</span><div class="chips" data-chip="tanto" data-one="1"></div></div>
+          <label class="fld s" id="tantoOtherW" hidden><span>担当者の名前</span><input data-a="tantoOther"></label>
+        </div>
+      </div>
+      <div class="hs">
+        <div class="hrow">
+          <label class="fld w"><span>2. 依頼者</span><input data-a="irai" list="dl-irai" placeholder="会社名・お名前"></label>
+          <label class="fld s"><span>担当者</span><input data-a="iraiTanto"></label>
+          <label class="fld s"><span>電話</span><input data-a="iraiTel" inputmode="tel"></label>
+        </div>
+        <div class="hrow">
+          <label class="fld w"><span>3. 請求先住所</span><input data-a="seikyu"></label>
+          <div class="fld s"><span>〆支払い確認</span><div class="chips" data-chip="shiharai" data-one="1"></div></div>
+        </div>
+        <div class="hrow">
+          <label class="fld w"><span>4. 現場先</span><input data-a="genba" placeholder="例 ○○株式会社 △△工場"></label>
+          <label class="fld xs"><span>階</span><input data-a="kai"></label>
+          <label class="fld xs"><span>室</span><input data-a="shitsu"></label>
+        </div>
+        <div class="hrow">
+          <label class="fld w"><span>5. 現場先住所</span><input data-a="genbaAddr"></label>
+          <div class="fld"><span>駐車場</span><div class="chips" data-chip="parking" data-one="1"></div></div>
+        </div>
+      </div>
+      <div class="hs">
+        <div class="fld" style="margin-bottom:8px"><span>依頼内容（いくつでも）</span><div class="chips" data-chip="naiyo"></div></div>
+        <label class="fld" style="margin-bottom:8px"><span>工事名称</span><input data-a="kojiName"></label>
+        <label class="fld"><span>詳細メモ <span class="cnt" id="memoCnt"></span></span><textarea data-a="memo" rows="6"></textarea></label>
+      </div>
+      <div class="hs">
+        <div class="hrow" style="align-items:center">
+          <b style="font-weight:normal;color:var(--sub);font-size:13px">請負金額（税抜）</b>
+          <span id="ukeoiAuto"></span>
+          <input data-a="ukeoiManual" id="ukeoiManual" inputmode="numeric" placeholder="見積がないときは手で入力" style="width:180px">
+        </div>
+        <div class="fld"><span>協力業者 <span class="hint">（見積の外注欄から自動で入ります。手で足すこともできます）</span> <span class="cnt" id="vCnt"></span></span></div>
+        <table class="vt">
+          <thead><tr><th>協力業者名</th><th style="width:110px">工種</th><th style="width:70px">発注済</th><th style="width:130px">発注金額（税抜）</th><th>備考</th><th style="width:36px"></th></tr></thead>
+          <tbody id="vBody"></tbody>
+        </table>
+        <button id="bAddV" class="sm" style="margin-top:6px">＋ 協力業者を足す</button>
+      </div>
+    </div>
+    <div class="card docs">
+      <h2>この案件の書類</h2>
+      <h3>見積 <button class="sm" id="bNewMitsu">＋ 見積を作る</button></h3>
+      <div id="dMitsu"></div>
+      <h3>作業指示書 <button class="sm" id="bNewWO">＋ 作業指示書を作る</button></h3>
+      <div id="dWO"></div>
+      <h3>現調資料など <button class="sm" id="bAddFile">＋ 資料を添付</button><button class="sm" id="bCam">📷 撮る</button></h3>
+      <input type="file" id="fAtt" multiple hidden>
+      <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
+      <div id="dFiles"></div>
+      <p class="hint">資料は自分の管理用です。総務さんへは送りません。資料はこの端末の中に保存されます。</p>
+    </div>
+  </div>
+</main>
 
 <main id="home">
   <div id="bkWarn" class="warn" hidden></div>
@@ -187,6 +325,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
           <input id="fAnken" data-k="ankenNo" inputmode="numeric" maxlength="8" placeholder="総務の番号（例 20261303）" style="width:100%">
           <div id="edaTxt" class="hint"></div>
           <div id="ankenMsg" class="msg"></div>
+          <div id="ankLink" class="ankLink" hidden></div>
         </div>
         <label>見積日</label><input type="date" data-k="date">
         <label>宛先の種類</label>
@@ -251,9 +390,10 @@ textarea{width:100%;min-height:70px;resize:vertical}
 <div id="modal" hidden><div class="mbox" id="mbox"></div></div>
 <div id="toast"></div>
 
-<datalist id="dl-to"></datalist><datalist id="dl-end"></datalist><datalist id="dl-name"></datalist><datalist id="dl-vendor"></datalist>
+<datalist id="dl-irai"></datalist><datalist id="dl-to"></datalist><datalist id="dl-end"></datalist><datalist id="dl-name"></datalist><datalist id="dl-vendor"></datalist>
 <datalist id="dl-unit"><option>式</option><option>台</option><option>m</option><option>本</option><option>個</option><option>箇所</option><option>枚</option><option>組</option><option>セット</option><option>人工</option><option>日</option><option>時間</option><option>基</option><option>缶</option><option>kg</option></datalist>
 
+<script src="hanshi-template.js"></script>
 <script>
 'use strict';
 /* ================= 保存・設定 ================= */
@@ -270,6 +410,7 @@ const DEFAULT_SET = {
   torihiki: '月末締め翌月末振込', yuko: '30日間', tanto: '',
   taxRate: 10, wareki: true,
   sealName: '猿田', sealKen: true, sealTan: true,
+  myName: '', soumuMail: '',
 };
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 function load(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
@@ -348,8 +489,12 @@ function checkAnken(d) {
 }
 
 /* ================= 一覧画面 ================= */
+let view = 'homeA';
 function showView(v) {
-  $('#home').hidden = v !== 'home'; $('#edit').hidden = v !== 'edit';
+  view = v;
+  for (const id of ['home', 'edit', 'homeA', 'editA']) $('#' + id).hidden = v !== id;
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === v || (v === 'edit' && b.dataset.tab === 'home') || (v === 'editA' && b.dataset.tab === 'homeA')));
+  if (v === 'home' || v === 'homeA') $('#hTitle').textContent = v === 'home' ? '見積の一覧' : '案件（半紙）の一覧';
   window.scrollTo(0, 0);
 }
 function renderList() {
@@ -398,13 +543,21 @@ function fillForm() {
   }
   updAnken(); updTitle(); updEnd();
 }
-function updTitle() { $('#hTitle').textContent = cur ? `見積 ${mitsuNo(cur)}${cur.kenmei ? '　' + cur.kenmei : ''}` : '見積アプリ'; }
+function updTitle() { $('#hTitle').textContent = cur ? `見積 ${mitsuNo(cur)}${cur.kenmei ? '　' + cur.kenmei : ''}` : '見積の一覧'; }
 function updEnd() { const on = cur.toType === '商社'; $('#endLbl').style.opacity = on ? 1 : .45; }
 function updAnken() {
   const r = checkAnken(cur), m = $('#ankenMsg');
   m.className = 'msg ' + r.lv; m.textContent = r.lv === 'ok' ? '' : r.msg;
   $('#fAnken').classList.toggle('bad', r.lv === 'err' && !!cur.ankenNo);
   $('#edaTxt').textContent = cur.ankenNo ? `版 ${cur.eda || 1}　→ 見積No. ${mitsuNo(cur)}` : '';
+  // 同じ番号の半紙があれば知らせる
+  const a = cur.ankenNo && ankens.find(x => x.no === cur.ankenNo), L = $('#ankLink');
+  L.hidden = !a;
+  if (a) {
+    L.innerHTML = `<span>📄 半紙：${escA(a.kojiName || '工事名称なし')}${a.irai ? '（' + escA(a.irai) + '）' : ''}</span><button class="sm" id="bFromA">半紙の内容を入れる</button><button class="sm" id="bOpenA">半紙を開く</button>`;
+    $('#bFromA').onclick = () => { fillFromAnken(cur, a, true); fillForm(); touch(); toast('半紙の内容を入れました（空いていた欄だけ）'); };
+    $('#bOpenA').onclick = () => { saveDocs(); const id = a.id; cur = null; openAnken(id); };
+  }
 }
 $('#edit').addEventListener('input', e => {
   const el = e.target; if (!cur || !el.dataset.k || el.closest('#rowsBody')) return;
@@ -531,10 +684,16 @@ function updTotals() {
 }
 
 /* ボタン */
-$('#bBack').onclick = () => { saveDocs(); cur = null; updTitle(); renderList(); refreshLists(); showView('home'); };
+let retAnken = null; // 半紙の画面から見積を開いたときの戻り先
+function leaveMitsu() {
+  saveDocs(); cur = null; refreshLists();
+  const back = retAnken && ankens.find(a => a.id === retAnken); retAnken = null;
+  if (back) openAnken(back.id); else { updTitle(); renderList(); showView('home'); }
+}
+$('#bBack').onclick = leaveMitsu;
 $('#bDel').onclick = () => {
   if (!confirm(`見積 ${mitsuNo(cur)}（${cur.kenmei || '件名なし'}）を削除します。\n元に戻せません。よろしいですか？`)) return;
-  docs = docs.filter(d => d.id !== cur.id); saveDocs(); cur = null; updTitle(); renderList(); showView('home'); toast('削除しました');
+  docs = docs.filter(d => d.id !== cur.id); saveDocs(); toast('削除しました'); leaveMitsu();
 };
 function copyDoc(sameAnken) {
   const d = JSON.parse(JSON.stringify(cur));
@@ -1092,7 +1251,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal
 
 /* ================= 控え（バックアップ） ================= */
 $('#bBackup').onclick = () => {
-  const data = { app: 'mitsumori', ver: 1, savedAt: new Date().toISOString(), settings: set, docs };
+  const data = { app: 'mitsumori', ver: 1, savedAt: new Date().toISOString(), settings: set, docs, ankens };
   const d = new Date();
   const name = `見積アプリ_控え_${IS_MOBILE ? '携帯_' : ''}${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}.json`;
   const file = new File([JSON.stringify(data, null, 1)], name, { type: 'application/json' });
@@ -1108,20 +1267,24 @@ $('#fRestore').onchange = async e => {
   let data; try { data = JSON.parse(await f.text()); } catch (er) { return toast('読み込めませんでした（形式が違います）', true); }
   if (!data || data.app !== 'mitsumori' || !Array.isArray(data.docs)) return toast('見積アプリの控えではないようです', true);
   let add = 0, upd = 0;
+  if (!confirm('控えを読み込みます。いまの見積・半紙は消えずに、控えの分が足されます（同じものは新しい方が残ります）。よろしいですか？')) return;
   for (const d of data.docs) {
     const i = docs.findIndex(x => x.id === d.id);
     if (i < 0) { docs.push(d); add++; } else if ((d.updatedAt || 0) > (docs[i].updatedAt || 0)) { docs[i] = d; upd++; }
   }
-  if (data.settings && confirm('控えに入っている会社情報の設定も読み込みますか？')) { set = Object.assign({}, DEFAULT_SET, data.settings); saveSet(); }
-  saveDocs(); refreshLists(); renderList(); toast(`読み込みました（新しく${add}件・更新${upd}件）`);
+  const ra = mergeAnkens(data.ankens || []);
+  if (data.settings && confirm('控えに入っている設定も読み込みますか？')) { set = Object.assign({}, DEFAULT_SET, data.settings); saveSet(); }
+  saveDocs(); refreshLists(); renderList(); renderListA();
+  toast(`読み込みました（見積：新しく${add}件・更新${upd}件／半紙：新しく${ra.add}件・更新${ra.upd}件）`);
 };
 
 /* ================= 設定 ================= */
 $('#bSettings').onclick = () => {
   const F = [['company', '会社名'], ['zip', '郵便番号'], ['addr', '住所'], ['tel', '電話'], ['fax', 'FAX'], ['invoice', 'インボイス登録番号'], ['kyoka', '建設業許可'], ['gyoshu', '業種'],
     ['tanto', '担当者（新しい見積に入る名前）'], ['torihiki', '取引方法（はじめの値）'], ['yuko', '有効期限（はじめの値）'], ['taxRate', '消費税率（%）'],
-    ['sealName', '電子印鑑の名前（PDFの印）']];
-  $('#mbox').innerHTML = '<h2>会社情報の設定</h2><div class="setform">' +
+    ['sealName', '電子印鑑の名前（PDFの印）'],
+    ['myName', '自分の名前（新しい半紙の案件担当者）'], ['soumuMail', '総務さんのメールアドレス（半紙の送り先）']];
+  $('#mbox').innerHTML = '<h2>設定</h2><div class="setform">' +
     F.map(([k, l]) => `<label>${l}</label><input data-s="${k}" value="${escA(set[k])}">`).join('') +
     `<label>日付の書き方</label><label style="text-align:left;color:inherit"><input type="checkbox" data-s="wareki"${set.wareki ? ' checked' : ''}> 和暦（令和◯年）で書く</label>` +
     `<label>電子印鑑を押す欄</label><div style="display:flex;gap:16px"><label style="color:inherit"><input type="checkbox" data-s="sealKen"${set.sealKen ? ' checked' : ''}> 検印</label><label style="color:inherit"><input type="checkbox" data-s="sealTan"${set.sealTan ? ' checked' : ''}> 担当印</label></div></div>` +
@@ -1134,13 +1297,727 @@ $('#bSettings').onclick = () => {
   };
 };
 
+/* =====================================================================
+   案件（半紙＝新規案件登録用紙）
+   ・半紙を先に作り、同じ管理番号（＝案件No.）で見積・作業指示書・資料をつなぐ
+   ・PDFとExcelは、元の半紙のExcel（hanshi-template.js）を下敷きにして作る
+   ===================================================================== */
+const LS_ANK = 'mitsumori.anken.v1';
+const KUBUN = ['一般客', '既契約', '新規'], STAFF = ['猿田', '吉本', '男鹿谷'], SHIHARAI = ['済', '未'], PARKING = ['P有', 'P無', '有料'];
+const NAIYO = ['改修工事', '移設作業', '電気工事', 'ダクト工事', '給排水工事', '保守点検', '除去工事', '検体採取', '調査・打合せ', '現調依頼', '見積依頼', 'その他'];
+const CHIP_OPTS = { kubun: KUBUN, tanto: [...STAFF, 'その他'], shiharai: SHIHARAI, parking: PARKING, naiyo: NAIYO };
+const MEMO_LINES = 10, VEND_ROWS = 7;
+let ankens = load(LS_ANK, []);
+let curA = null, tSaveA = 0;
+function saveAnkens() {
+  try { localStorage.setItem(LS_ANK, JSON.stringify(ankens)); $('#saved').textContent = '保存しました ' + new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }); }
+  catch (e) { toast('保存できませんでした：' + e.message, true); }
+}
+function touchA() { if (curA) curA.updatedAt = Date.now(); clearTimeout(tSaveA); $('#saved').textContent = '保存中…'; tSaveA = setTimeout(saveAnkens, 400); }
+function newAnken() {
+  const me = (set.myName || '').trim();
+  return {
+    id: uid(), no: '', kubun: '', uketsuke: todayISO(), tanto: STAFF.includes(me) ? me : (me ? 'その他' : ''), tantoOther: STAFF.includes(me) ? '' : me,
+    irai: '', iraiTanto: '', iraiTel: '', seikyu: '', shiharai: '', genba: '', kai: '', shitsu: '', genbaAddr: '', parking: '',
+    naiyo: [], kojiName: '', memo: '', ukeoiManual: '', vendors: [], files: [], sentAt: 0, createdAt: Date.now(), updatedAt: Date.now(),
+  };
+}
+const tantoName = a => a.tanto === 'その他' ? (a.tantoOther || '') : (a.tanto || '');
+const isEmptyA = a => !a.no && !a.irai && !a.genba && !a.kojiName && !a.memo && !a.files.length && !a.naiyo.length;
+function checkNoA(a) {
+  const no = a.no;
+  if (!no) return { lv: 'err', msg: '総務からもらった管理番号を入れてください。' };
+  if (!/^\d{8}$/.test(no)) return { lv: 'err', msg: `8桁の数字で入れてください（いま${no.length}桁です。例 20261303）。` };
+  const y = +no.slice(0, 4), now = new Date().getFullYear();
+  if (y < 2000 || y > now + 1) return { lv: 'err', msg: `頭の4桁（年）が「${y}」になっています。打ち間違いではありませんか？` };
+  const same = ankens.filter(x => x.no === no && x.id !== a.id);
+  if (same.length) return { lv: 'warn', msg: `この管理番号の半紙がほかにもあります（${same.map(x => x.kojiName || x.irai || '名前なし').slice(0, 2).join('／')}）。番号を確かめてください。` };
+  return { lv: 'ok', msg: '' };
+}
+/* 同じ番号の見積。外注・請負金額は「受注」→「失注以外」→いちばん新しい版の順で選ぶ */
+const mitsuOf = no => no ? docs.filter(d => d.ankenNo === no).sort((a, b) => (a.eda || 1) - (b.eda || 1)) : [];
+function mainMitsu(no) { const l = mitsuOf(no); return l.filter(d => d.status === '受注').pop() || l.filter(d => d.status !== '失注').pop() || l[l.length - 1] || null; }
+function syncVendors(a) {
+  const m = mainMitsu(a.no), old = a.vendors || [], out = [];
+  const vend = m ? [...calc(m).vend].filter(([k]) => k !== '（外注先が未入力）') : [];
+  for (const [name, v] of vend) {
+    const o = old.find(r => r.src === 'mitsu' && r.name === name);
+    out.push(o ? Object.assign(o, { amt: v.amt }) : { id: uid(), src: 'mitsu', name, koshu: '', ordered: false, amt: v.amt, biko: v.labor ? '材料支給' : '' });
+  }
+  for (const r of old) if (r.src !== 'mitsu') out.push(r);
+  const changed = JSON.stringify(out) !== JSON.stringify(old);
+  a.vendors = out; return changed;
+}
+function ukeoiOf(a) { const m = mainMitsu(a.no); return m ? { v: calc(m).sub, from: mitsuNo(m) } : { v: num(a.ukeoiManual), from: '' }; }
+/* 見積に半紙の内容を入れる（onlyEmpty：空いている欄だけ） */
+function fillFromAnken(d, a, onlyEmpty) {
+  const put = (k, v) => { if (!v) return false; if (onlyEmpty && String(d[k] || '').trim()) return false; d[k] = v; return true; };
+  if (put('toName', a.irai) && a.kubun === '一般客') { d.toType = '直接'; d.honor = '様'; }
+  put('kenmei', a.kojiName);
+  put('basho', [a.genba, a.genbaAddr].filter(Boolean).join('　'));
+  put('tanto', tantoName(a));
+}
+/* 作業指示書アプリ（携帯で公開しているものは同じ場所なので、中身を読める） */
+const WO_KEY = 'workOrder.docs.v1';
+const WO_SAME = /github\.io$/.test(location.hostname);
+const WO_BASE = WO_SAME ? new URL('../work-order/', location.href).href : 'https://sarutasatoshi.github.io/work-order/';
+function woOf(no) {
+  if (!no || !WO_SAME) return [];
+  try { return (JSON.parse(localStorage.getItem(WO_KEY)) || []).filter(d => d.f && toHalf(d.f.ankenNo || '').replace(/\D/g, '') === no); } catch (e) { return []; }
+}
+
+/* ---------- 資料（端末の中のIndexedDBに保存） ---------- */
+let _fdb = null;
+function fdb() {
+  return _fdb || (_fdb = new Promise((res, rej) => {
+    const r = indexedDB.open('mitsumori-files', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result); r.onerror = () => { _fdb = null; rej(r.error); };
+  }));
+}
+async function fop(mode, fn) {
+  const db = await fdb();
+  return new Promise((res, rej) => { const t = db.transaction('files', mode), q = fn(t.objectStore('files')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
+}
+const fput = rec => fop('readwrite', s => s.put(rec)), fget = id => fop('readonly', s => s.get(id)), fdel = id => fop('readwrite', s => s.delete(id));
+async function shrinkImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const s = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+    const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * s); cv.height = Math.round(img.naturalHeight * s);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    return await toBlob(cv, 'image/jpeg', 0.85);
+  } finally { URL.revokeObjectURL(url); }
+}
+async function addFiles(list, camera) {
+  if (!curA || !list.length) return;
+  const a = curA; let n = 0;
+  for (const f of list) {
+    try {
+      let blob = f, name = f.name || '資料', type = f.type || 'application/octet-stream';
+      if (/^image\/(jpeg|png|webp|heic|heif)/.test(type) && f.size > 700 * 1024) {
+        try { const b = await shrinkImage(f); if (b && b.size < f.size) { blob = b; type = 'image/jpeg'; name = name.replace(/\.[^.]+$/, '') + '.jpg'; } } catch (e) { }
+      }
+      if (camera) { const d = new Date(); name = `写真_${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}.jpg`; }
+      const buf = await blob.arrayBuffer(), id = uid();
+      await fput({ id, ankenId: a.id, type, buf });
+      a.files.push({ id, name, type, size: buf.byteLength, addedAt: Date.now() }); n++;
+    } catch (e) { toast(`「${f.name}」を保存できませんでした：${e.message}`, true); }
+  }
+  if (n) { touchA(); saveAnkens(); if (curA === a) renderDocsA(); toast(`資料を${n}件添付しました`); }
+}
+async function openFile(meta) {
+  let rec; try { rec = await fget(meta.id); } catch (e) { }
+  if (!rec) return toast('この資料の中身がこの端末にありません（別の端末で添付したものです）', true);
+  const blob = new Blob([rec.buf], { type: meta.type }), url = URL.createObjectURL(blob);
+  const isImg = /^image\//.test(meta.type), isPdf = /pdf/.test(meta.type);
+  $('#mbox').innerHTML = `<div class="toolbar"><h2 style="margin:0;word-break:break-all">${escA(meta.name)}</h2><div class="sp"></div>` +
+    `<a href="${url}" target="_blank" rel="noopener"><button>別の画面で開く</button></a><button id="fvSave">保存する</button><button id="fvClose">閉じる</button></div>` +
+    (isImg ? `<img src="${url}" style="max-width:100%;display:block;margin:auto">` : isPdf && !IS_MOBILE ? `<iframe src="${url}" style="width:100%;height:75vh;border:1px solid var(--bd)"></iframe>` : '<p class="hint">「別の画面で開く」か「保存する」で見てください。</p>');
+  $('#modal').hidden = false;
+  $('#fvSave').onclick = () => IS_MOBILE ? shareFiles([new File([blob], meta.name, { type: meta.type })]) : download(blob, meta.name);
+  $('#fvClose').onclick = () => { closeModal(); URL.revokeObjectURL(url); };
+}
+
+/* ---------- 一覧 ---------- */
+function renderListA() {
+  const q = toHalf($('#qA').value).trim().toLowerCase(), ft = $('#fTantoA').value;
+  const list = ankens.filter(a => (!ft || tantoName(a) === ft) &&
+    (!q || [a.no, a.irai, a.iraiTanto, a.genba, a.genbaAddr, a.kojiName, a.memo, tantoName(a)].join(' ').toLowerCase().includes(q)))
+    .sort((a, b) => (b.uketsuke || '').localeCompare(a.uketsuke || '') || b.updatedAt - a.updatedAt);
+  $('#listA').innerHTML = list.map(a => {
+    const nm = mitsuOf(a.no).length, nw = woOf(a.no).length, nf = a.files.length;
+    const ds = [nm && `見積${nm}`, nw && `指示書${nw}`, nf && `資料${nf}`].filter(Boolean).join('・');
+    return `<tr data-id="${a.id}"><td>${escA(a.no || '（番号なし）')}</td><td>${dateShort(a.uketsuke)}</td>` +
+      `<td>${escA(a.kojiName || '（工事名称なし）')}${a.genba ? `<br><span class="hint">${escA(a.genba)}</span>` : ''}</td><td>${escA(a.irai)}</td>` +
+      `<td>${escA(tantoName(a))}</td><td>${ds}</td><td>${a.sentAt ? '<span class="pill s2">送信済み</span>' : ''}</td></tr>`;
+  }).join('');
+  const e = $('#emptyA');
+  e.hidden = list.length > 0;
+  e.textContent = ankens.length ? '条件に合う半紙がありません。' : 'まだ半紙がありません。「＋ 新しい半紙」から作ってください。';
+  const names = [...new Set([...STAFF, ...ankens.map(tantoName).filter(Boolean)])];
+  const fv = $('#fTantoA').value;
+  $('#fTantoA').innerHTML = '<option value="">すべての担当</option>' + names.map(n => `<option${n === fv ? ' selected' : ''}>${escA(n)}</option>`).join('');
+  $('#dl-irai').innerHTML = [...new Set(ankens.map(a => a.irai).filter(Boolean))].map(v => `<option value="${escA(v)}">`).join('');
+}
+$('#qA').addEventListener('input', renderListA);
+$('#fTantoA').addEventListener('change', renderListA);
+$('#listA').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) openAnken(tr.dataset.id); });
+$('#bNewA').onclick = () => { const a = newAnken(); ankens.push(a); saveAnkens(); openAnken(a.id); setTimeout(() => $('[data-a="no"]').focus(), 50); };
+$$('#tabs button').forEach(b => b.onclick = () => {
+  if (view === 'edit') { saveDocs(); cur = null; retAnken = null; refreshLists(); }
+  if (view === 'editA') leaveA(true);
+  if (b.dataset.tab === 'home') { renderList(); showView('home'); } else { renderListA(); showView('homeA'); }
+});
+
+/* ---------- 入力画面 ---------- */
+function openAnken(id) {
+  curA = ankens.find(a => a.id === id); if (!curA) return;
+  if (!curA.files) curA.files = [];
+  if (syncVendors(curA)) saveAnkens();
+  fillA(); showView('editA'); updTitleA();
+}
+function leaveA(quiet) {
+  clearTimeout(tSaveA);
+  if (curA && isEmptyA(curA)) ankens = ankens.filter(a => a !== curA);
+  saveAnkens(); curA = null;
+  if (!quiet) { renderListA(); showView('homeA'); }
+}
+$('#bBackA').onclick = () => leaveA();
+function updTitleA() { $('#hTitle').textContent = curA ? `半紙 ${curA.no || '（番号なし）'}${curA.kojiName ? '　' + curA.kojiName : ''}` : '案件（半紙）の一覧'; }
+function fillA() {
+  for (const el of $$('#editA [data-a]')) el.value = curA[el.dataset.a] ?? '';
+  renderChips(); updNoA(); updMemoCnt(); renderVendors(); updUkeoi(); renderDocsA();
+}
+function renderChips() {
+  for (const box of $$('#editA .chips')) {
+    const k = box.dataset.chip, one = !!box.dataset.one;
+    box.innerHTML = CHIP_OPTS[k].map(v => `<button type="button" class="chip${(one ? curA[k] === v : curA[k].includes(v)) ? ' on' : ''}" data-v="${escA(v)}">${escA(v)}</button>`).join('');
+  }
+  $('#tantoOtherW').hidden = curA.tanto !== 'その他';
+}
+$('#editA').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b || !curA) return;
+  const box = b.closest('.chips'), k = box.dataset.chip, v = b.dataset.v;
+  if (box.dataset.one) curA[k] = curA[k] === v ? '' : v;
+  else curA[k] = curA[k].includes(v) ? curA[k].filter(x => x !== v) : NAIYO.filter(x => x === v || curA[k].includes(x));
+  renderChips(); touchA();
+  if (k === 'tanto' && curA.tanto === 'その他') $('[data-a="tantoOther"]').focus();
+});
+function updNoA() {
+  const r = checkNoA(curA), m = $('#noMsg');
+  m.className = 'msg ' + r.lv; m.textContent = r.lv === 'ok' || (r.lv === 'err' && !curA.no) ? '' : r.msg;
+  $('[data-a="no"]').classList.toggle('bad', r.lv === 'err' && !!curA.no);
+}
+$('#editA').addEventListener('input', e => {
+  const el = e.target, k = el.dataset.a; if (!curA || !k) return;
+  let v = el.value;
+  if (k === 'no' || k === 'ukeoiManual') { const h = toHalf(v).replace(k === 'no' ? /\D/g : /[^\d]/g, ''); if (h !== v) el.value = v = h; }
+  curA[k] = v;
+  if (k === 'no') updNoA();
+  if (k === 'memo') updMemoCnt();
+  if (k === 'no' || k === 'kojiName') updTitleA();
+  touchA();
+});
+$('[data-a="no"]').addEventListener('change', () => { if (!curA) return; syncVendors(curA); renderVendors(); updUkeoi(); renderDocsA(); touchA(); });
+function updMemoCnt() {
+  const n = memoLines(curA.memo).length, c = $('#memoCnt');
+  c.textContent = `用紙の${MEMO_LINES}行のうち ${n}行${n > MEMO_LINES ? '（入りきらない分は最後の行に小さく詰めます）' : ''}`;
+  c.className = 'cnt' + (n > MEMO_LINES ? ' over' : '');
+}
+function updUkeoi() {
+  const u = ukeoiOf(curA), m = mainMitsu(curA.no);
+  $('#ukeoiAuto').innerHTML = m ? `<b>¥${yen(u.v)}</b> <span class="hint">（見積 ${escA(u.from)} の税抜の金額）</span>` : '';
+  $('#ukeoiManual').hidden = !!m;
+}
+function renderVendors() {
+  const V = curA.vendors;
+  $('#vBody').innerHTML = V.map((r, i) => {
+    const m = r.src === 'mitsu';
+    return `<tr data-i="${i}">` +
+      (m ? `<td class="vn ro" data-l="協力業者名">${escA(r.name)} <span class="src">見積から</span></td>` : `<td class="vn" data-l="協力業者名"><input data-v="name" list="dl-vendor" value="${escA(r.name)}"></td>`) +
+      `<td data-l="工種"><input data-v="koshu" value="${escA(r.koshu)}"></td>` +
+      `<td data-l="発注済" style="text-align:center"><input type="checkbox" data-v="ordered"${r.ordered ? ' checked' : ''} style="width:auto"></td>` +
+      (m ? `<td class="ro num" data-l="発注金額（税抜）">${yen(r.amt || 0)}円</td>` : `<td data-l="発注金額（税抜）"><input data-v="amt" inputmode="numeric" class="n" value="${escA(r.amt ?? '')}" style="text-align:right"></td>`) +
+      `<td class="vb" data-l="備考"><input data-v="biko" value="${escA(r.biko)}"></td>` +
+      `<td>${m ? '' : '<button class="sm" data-vdel title="この行を消す">✕</button>'}</td></tr>`;
+  }).join('') || `<tr><td colspan="6" class="hint">${curA.no ? 'この管理番号の見積に外注の行がありません。' : '管理番号を入れると、同じ番号の見積の外注先が入ります。'}</td></tr>`;
+  const c = $('#vCnt'); c.textContent = V.length > VEND_ROWS ? `用紙に入るのは${VEND_ROWS}社までです（いま${V.length}社）` : ''; c.className = 'cnt' + (V.length > VEND_ROWS ? ' over' : '');
+}
+$('#vBody').addEventListener('input', e => {
+  const el = e.target, f = el.dataset.v, tr = el.closest('tr[data-i]'); if (!f || !tr) return;
+  const r = curA.vendors[+tr.dataset.i];
+  r[f] = el.type === 'checkbox' ? el.checked : (f === 'amt' ? (el.value = toHalf(el.value).replace(/[^\d]/g, '')) : el.value);
+  touchA();
+});
+$('#vBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-vdel]'); if (!b) return;
+  const i = +b.closest('tr').dataset.i, r = curA.vendors[i];
+  if ((r.name || r.amt || r.biko) && !confirm('この協力業者の行を消しますか？')) return;
+  curA.vendors.splice(i, 1); renderVendors(); touchA();
+});
+$('#bAddV').onclick = () => { curA.vendors.push({ id: uid(), src: 'manual', name: '', koshu: '', ordered: false, amt: '', biko: '' }); renderVendors(); touchA(); const ins = $$('#vBody [data-v="name"]'); if (ins.length) ins[ins.length - 1].focus(); };
+
+/* この案件の書類 */
+function renderDocsA() {
+  const a = curA, no = /^\d{8}$/.test(a.no) ? a.no : '';
+  const ms = mitsuOf(no);
+  $('#dMitsu').innerHTML = !no ? '<p class="hint">管理番号を入れると、同じ番号の見積がここに並びます。</p>' :
+    ms.length ? ms.map(d => `<div class="ditem" data-mitsu="${d.id}"><span class="dn">見積No. ${escA(mitsuNo(d))}　${escA(d.kenmei || '')}</span><span class="pill">${d.status}</span><span class="ds">¥${yen(calc(d).total)}</span></div>`).join('')
+      : '<p class="hint">まだ見積がありません。</p>';
+  const ws = woOf(no);
+  $('#dWO').innerHTML = !WO_SAME ? '<p class="hint">作業指示書は、携帯（公開版）で作ったものがここに並びます。このパソコンでは並ばないので、必要ならPDFを資料として添付してください。</p>' :
+    !no ? '<p class="hint">管理番号を入れると、同じ番号の作業指示書がここに並びます。</p>' :
+      ws.length ? ws.map(d => `<div class="ditem" data-wo="${d.id}"><span class="dn">${escA(d.f.koji || '（工事名なし）')}</span><span class="ds">${d.f.workDate ? dateShort(d.f.workDate) : '作業日未定'}</span></div>`).join('')
+        : '<p class="hint">まだ作業指示書がありません（作業指示書アプリの「管理番号」の欄に同じ番号を入れると並びます）。</p>';
+  const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+  const icon = t => /^image\//.test(t) ? '🖼' : /pdf/.test(t) ? '📕' : /sheet|excel/.test(t) ? '📗' : /word/.test(t) ? '📘' : '📄';
+  $('#dFiles').innerHTML = a.files.length ? a.files.map(f => `<div class="ditem" data-file="${f.id}"><span>${icon(f.type)}</span><span class="dn">${escA(f.name)}</span><span class="ds">${kb(f.size)}・${dateShort(new Date(f.addedAt).toISOString().slice(0, 10))}</span><button class="sm danger" data-fdel="${f.id}" title="この資料を消す">✕</button></div>`).join('')
+    : '<p class="hint">まだ資料がありません。</p>';
+}
+$('#dMitsu').addEventListener('click', e => { const it = e.target.closest('[data-mitsu]'); if (!it) return; saveAnkens(); retAnken = curA.id; openDoc(it.dataset.mitsu); });
+$('#dWO').addEventListener('click', e => { const it = e.target.closest('[data-wo]'); if (!it) return; saveAnkens(); location.href = WO_BASE + '?open=' + encodeURIComponent(it.dataset.wo); });
+$('#dFiles').addEventListener('click', async e => {
+  const del = e.target.closest('[data-fdel]');
+  if (del) {
+    const f = curA.files.find(x => x.id === del.dataset.fdel); if (!f) return;
+    if (!confirm(`資料「${f.name}」を消しますか？\n元に戻せません。`)) return;
+    try { await fdel(f.id); } catch (er) { }
+    curA.files = curA.files.filter(x => x !== f); touchA(); renderDocsA(); return;
+  }
+  const it = e.target.closest('[data-file]'); if (it) openFile(curA.files.find(x => x.id === it.dataset.file));
+});
+$('#bAddFile').onclick = () => $('#fAtt').click();
+$('#bCam').onclick = () => $('#fCam').click();
+$('#fAtt').onchange = e => { const l = [...e.target.files]; e.target.value = ''; addFiles(l, false); };
+$('#fCam').onchange = e => { const l = [...e.target.files]; e.target.value = ''; addFiles(l, true); };
+$('#bNewMitsu').onclick = () => {
+  const ck = checkNoA(curA); if (ck.lv === 'err') { toast('先に管理番号を正しく入れてください', true); return $('[data-a="no"]').focus(); }
+  const d = newDoc(); d.ankenNo = curA.no; d.eda = nextEda(curA.no, d.id); fillFromAnken(d, curA, false);
+  docs.push(d); saveDocs(); saveAnkens(); retAnken = curA.id; openDoc(d.id); toast('半紙の内容を入れた見積を作りました');
+};
+$('#bNewWO').onclick = () => {
+  const a = curA;
+  if (checkNoA(a).lv === 'err') { toast('先に管理番号を正しく入れてください', true); return $('[data-a="no"]').focus(); }
+  const p = new URLSearchParams({ new: '1', anken: a.no, koji: a.kojiName || '', kyaku: a.genba || '', address: a.genbaAddr || '', motouke: a.irai || '', tanto: [a.iraiTanto, a.iraiTel].filter(Boolean).join(' ') });
+  saveAnkens();
+  if (WO_SAME) location.href = WO_BASE + '?' + p; else window.open(WO_BASE + '?' + p, '_blank');
+};
+$('#bDelA').onclick = async () => {
+  const a = curA;
+  if (!confirm(`半紙 ${a.no || '（番号なし）'}（${a.kojiName || a.irai || '名前なし'}）を削除します。\n添付した資料${a.files.length ? a.files.length + '件' : ''}も消えます。見積は消えません。\n元に戻せません。よろしいですか？`)) return;
+  for (const f of a.files) { try { await fdel(f.id); } catch (e) { } }
+  ankens = ankens.filter(x => x !== a); curA = null; saveAnkens(); renderListA(); showView('homeA'); toast('削除しました');
+};
+
+/* ---------- 元の半紙のExcelを開く（zipをほどく） ---------- */
+let _tpl = null;
+async function inflateRaw(u8) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('このブラウザでは半紙のExcelを作れません（ブラウザを新しくしてください）');
+  return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+}
+async function unzip(u8) {
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), out = new Map();
+  let e = u8.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('半紙のひな形が壊れています');
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+  const dec = new TextDecoder();
+  for (let i = 0; i < n; i++) {
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+    const ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
+    const raw = u8.subarray(ds, ds + csize);
+    out.set(name, method === 8 ? await inflateRaw(raw) : raw.slice());
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+async function loadTpl() {
+  if (_tpl) return _tpl;
+  if (!window.HANSHI_TPL) throw new Error('半紙のひな形（hanshi-template.js）が読み込めていません');
+  const bin = atob(window.HANSHI_TPL), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const files = await unzip(u8), dec = new TextDecoder();
+  // 共有文字列（ふりがなは除く）
+  const ssDoc = new DOMParser().parseFromString(dec.decode(files.get('xl/sharedStrings.xml')), 'application/xml');
+  const ss = [...ssDoc.getElementsByTagName('si')].map(si => [...si.childNodes].map(n => n.localName === 't' ? n.textContent : n.localName === 'r' ? [...n.childNodes].filter(x => x.localName === 't').map(x => x.textContent).join('') : '').join(''));
+  return (_tpl = { files, ss });
+}
+
+/* ---------- 半紙の中身を書き込む ---------- */
+const XNS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', XMLNS_XML = 'http://www.w3.org/XML/1998/namespace';
+const CB = { // チェックボックス（元の半紙のコントロール名）
+  kubun: { '一般客': [4], '既契約': [5], '新規': [6] },
+  tanto: { '猿田': [7], '吉本': [8], 'その他': [9], '男鹿谷': [11] },
+  shiharai: { '済': [26], '未': [27, 28] },
+  parking: { 'P有': [47], 'P無': [48, 49], '有料': [50, 51] },
+  naiyo: { '改修工事': [12], '移設作業': [14], '電気工事': [33], 'ダクト工事': [17], '給排水工事': [21], '保守点検': [23], '除去工事': [15], '検体採取': [16], '調査・打合せ': [34], '現調依頼': [52], '見積依頼': [18], 'その他': [53] },
+  ordered: [35, 36, 37, 38, 39, 40, 41],
+};
+const HFONT = '"HG丸ｺﾞｼｯｸM-PRO","HGMaruGothicMPRO","Hiragino Maru Gothic ProN","ヒラギノ丸ゴ ProN","BIZ UDPGothic","Meiryo",sans-serif';
+const MEMO_W = 20 * 21 - 5; // G〜Z列の幅（pt）から余白を引いたもの
+function wrapPt(s, w, pt) {
+  MC.font = `${pt * 10}px ${HFONT}`;
+  const out = [];
+  for (const para of String(s ?? '').split(/\r?\n/)) {
+    let line = '';
+    for (const ch of para) { if (line && MC.measureText(line + ch).width / 10 > w) { out.push(line); line = ch; } else line += ch; }
+    out.push(line);
+  }
+  while (out.length && !out[out.length - 1].trim()) out.pop();
+  return out;
+}
+const memoLines = s => wrapPt(s, MEMO_W, 9);
+const colNum = s => [...s].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
+async function buildHanshi(a) {
+  const T = await loadTpl(), dec = new TextDecoder(), P = new DOMParser();
+  const sheet = P.parseFromString(dec.decode(T.files.get('xl/worksheets/sheet1.xml')), 'application/xml');
+  const styles = P.parseFromString(dec.decode(T.files.get('xl/styles.xml')), 'application/xml');
+  const sd = sheet.getElementsByTagNameNS(XNS, 'sheetData')[0];
+  const mk = (doc, tag) => doc.createElementNS(XNS, tag);
+  // 書式（縮めて全部入れる・3桁区切り）を元の書式から複製して足す
+  const cellXfs = styles.getElementsByTagNameNS(XNS, 'cellXfs')[0], xfs = [...cellXfs.children], xcache = new Map();
+  let numFmts = styles.getElementsByTagNameNS(XNS, 'numFmts')[0];
+  if (!numFmts) { numFmts = mk(styles, 'numFmts'); styles.documentElement.insertBefore(numFmts, styles.documentElement.firstElementChild); }
+  const nf = mk(styles, 'numFmt'); nf.setAttribute('numFmtId', '200'); nf.setAttribute('formatCode', '"¥"#,##0'); numFmts.appendChild(nf); numFmts.setAttribute('count', numFmts.children.length);
+  function xfClone(si, o) {
+    const key = si + JSON.stringify(o); if (xcache.has(key)) return xcache.get(key);
+    const x = xfs[si].cloneNode(true);
+    if (o.fmt) { x.setAttribute('numFmtId', o.fmt); x.setAttribute('applyNumberFormat', '1'); }
+    if (o.font != null) { x.setAttribute('fontId', o.font); x.setAttribute('applyFont', '1'); }
+    if (o.shrink) {
+      let al = [...x.children].find(c => c.localName === 'alignment');
+      if (!al) { al = mk(styles, 'alignment'); x.insertBefore(al, x.firstChild); }
+      al.setAttribute('shrinkToFit', '1'); al.removeAttribute('wrapText'); x.setAttribute('applyAlignment', '1');
+    }
+    cellXfs.appendChild(x); cellXfs.setAttribute('count', cellXfs.children.length);
+    const id = cellXfs.children.length - 1; xcache.set(key, id); return id;
+  }
+  function cellEl(ref) {
+    const m = /^([A-Z]+)(\d+)$/.exec(ref), r = +m[2], c = colNum(m[1]);
+    let row = [...sd.children].find(x => +x.getAttribute('r') === r);
+    if (!row) { row = mk(sheet, 'row'); row.setAttribute('r', r); sd.insertBefore(row, [...sd.children].find(x => +x.getAttribute('r') > r) || null); }
+    let cel = [...row.children].find(x => x.getAttribute('r') === ref);
+    if (!cel) { cel = mk(sheet, 'c'); cel.setAttribute('r', ref); row.insertBefore(cel, [...row.children].find(x => colNum(/^[A-Z]+/.exec(x.getAttribute('r'))[0]) > c) || null); }
+    return cel;
+  }
+  function put(ref, v, o = {}) {
+    const c = cellEl(ref);
+    while (c.firstChild) c.removeChild(c.firstChild);
+    c.removeAttribute('t');
+    if (o.shrink || o.fmt || o.font != null) c.setAttribute('s', xfClone(+(c.getAttribute('s') || 0), o));
+    if (v === '' || v == null) return;
+    if (typeof v === 'number') { const x = mk(sheet, 'v'); x.textContent = String(v); c.appendChild(x); return; }
+    c.setAttribute('t', 'inlineStr');
+    const is = mk(sheet, 'is'), t = mk(sheet, 't'); t.setAttributeNS(XMLNS_XML, 'xml:space', 'preserve'); t.textContent = v; is.appendChild(t); c.appendChild(is);
+  }
+  const S = { shrink: true };
+  // 管理番号は8桁が入るように G5:L5 を1つにつなぐ
+  const mc = sheet.getElementsByTagNameNS(XNS, 'mergeCells')[0];
+  [...mc.children].forEach(x => { if (x.getAttribute('ref') === 'G5:I5') x.setAttribute('ref', 'G5:L5'); else if (x.getAttribute('ref') === 'J5:L5') mc.removeChild(x); });
+  mc.setAttribute('count', mc.children.length);
+  const u = ukeoiOf(a);
+  put('U3', u.v == null ? '' : u.v, { fmt: 200, shrink: true });
+  put('G5', a.no || '', S);
+  const dt = parseISO(a.uketsuke);
+  put('G6', dt ? dt.getFullYear() : ''); put('J6', dt ? dt.getMonth() + 1 : ''); put('L6', dt ? dt.getDate() : '');
+  put('V6', a.tanto === 'その他' ? a.tantoOther || '' : '', S);
+  put('G7', a.irai || '', S); put('R7', a.iraiTanto || '', S); put('V7', a.iraiTel || '', S);
+  put('G8', a.seikyu || '', S);
+  put('G9', a.genba || '', S); put('S9', a.kai || '', S); put('U9', a.shitsu || '', S);
+  put('G10', a.genbaAddr || '', S);
+  put('G14', a.kojiName || '', S);
+  let ml = memoLines(a.memo);
+  if (ml.length > MEMO_LINES) ml = [...ml.slice(0, MEMO_LINES - 1), ml.slice(MEMO_LINES - 1).join(' ')];
+  for (let i = 0; i < MEMO_LINES; i++) put('G' + (15 + i), ml[i] || '', S);
+  const V = a.vendors.filter(r => r.name || r.koshu || r.amt || r.biko);
+  const checks = new Set();
+  // 協力業者の欄は、元の用紙で行ごとに太字が混ざっているので、1行目の文字（太字なし）にそろえる
+  const fontOf = ref => +(xfs[+(cellEl(ref).getAttribute('s') || 0)].getAttribute('fontId') || 0);
+  const VF = { C: fontOf('C27'), I: fontOf('I27'), O: fontOf('O27'), S: fontOf('S27') };
+  const on = list => (list || []).forEach(n => checks.add('Check Box ' + n));
+  for (let i = 0; i < VEND_ROWS; i++) {
+    const r = V[i] || {}, row = 27 + i;
+    let biko = r.biko || '';
+    if (i === VEND_ROWS - 1 && V.length > VEND_ROWS) biko = `ほか${V.length - VEND_ROWS}社あり　` + biko;
+    put('C' + row, r.name || '', { shrink: true, font: VF.C }); put('I' + row, r.koshu || '', { shrink: true, font: VF.I });
+    put('O' + row, r.amt === '' || r.amt == null ? '' : num(r.amt), { fmt: 3, shrink: true, font: VF.O }); put('S' + row, biko, { shrink: true, font: VF.S });
+    if (r.ordered) on([CB.ordered[i]]);
+  }
+  for (const k of ['kubun', 'tanto', 'shiharai', 'parking']) on(CB[k][a[k]]);
+  for (const v of a.naiyo) on(CB.naiyo[v]);
+  return { T, sheet, styles, checks };
+}
+
+/* ---------- Excel：元の半紙にそのまま書き込んだもの ---------- */
+async function buildHanshiXlsx(a) {
+  const H = await buildHanshi(a), dec = new TextDecoder(), ser = new XMLSerializer();
+  const HEADX = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n';
+  const xmlOut = doc => HEADX + ser.serializeToString(doc).replace(/^\s*<\?xml[^?]*\?>\s*/, ''); // ブラウザによって宣言が付いたり付かなかったりする
+  const sheet = H.sheet, root = sheet.documentElement, mk = tag => sheet.createElementNS(XNS, tag);
+  // 1枚に収めて印刷（元の用紙は2ページ目に1行はみ出していたため）
+  let sp = root.getElementsByTagNameNS(XNS, 'sheetPr')[0];
+  if (!sp) { sp = mk('sheetPr'); root.insertBefore(sp, root.firstElementChild); }
+  const ps = mk('pageSetUpPr'); ps.setAttribute('fitToPage', '1'); sp.appendChild(ps);
+  const pm = root.getElementsByTagNameNS(XNS, 'pageMargins')[0];
+  Object.entries({ left: '0.3', right: '0.3', top: '0.35', bottom: '0.3', header: '0.1', footer: '0.1' }).forEach(([k, v]) => pm.setAttribute(k, v));
+  const po = mk('printOptions'); po.setAttribute('horizontalCentered', '1'); root.insertBefore(po, pm);
+  const pg = root.getElementsByTagNameNS(XNS, 'pageSetup')[0]; pg.setAttribute('fitToWidth', '1'); pg.setAttribute('fitToHeight', '1');
+  // チェック：コントロール名 → ctrlProp のファイル／VMLの図形
+  const rels = dec.decode(H.T.files.get('xl/worksheets/_rels/sheet1.xml.rels'));
+  const relTarget = id => (new RegExp(`Id="${id}"[^>]*Target="([^"]+)"`).exec(rels) || new RegExp(`Target="([^"]+)"[^>]*Id="${id}"`).exec(rels) || [])[1];
+  const ctrlFiles = new Map(); let vml = dec.decode(H.T.files.get('xl/drawings/vmlDrawing1.vml'));
+  for (const c of [...sheet.getElementsByTagNameNS('*', 'control')]) {
+    if (!H.checks.has(c.getAttribute('name'))) continue;
+    const rid = c.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    const tg = relTarget(rid); if (tg) ctrlFiles.set('xl/' + tg.replace(/^\.\.\//, ''), true);
+    const sid = c.getAttribute('shapeId'), at = vml.indexOf(`id="_x0000_s${sid}"`);
+    if (at >= 0) { const end = vml.indexOf('</x:ClientData>', at); if (end > 0) vml = vml.slice(0, end) + '<x:Checked>1</x:Checked>\n  ' + vml.slice(end); }
+  }
+  let wb = dec.decode(H.T.files.get('xl/workbook.xml'));
+  wb = wb.replace(/<mc:AlternateContent[^]*?<\/mc:AlternateContent>/, ''); // 元のファイルの保存場所の記録は消す
+  const sname = (/<sheet [^>]*name="([^"]+)"/.exec(wb) || [])[1] || 'Sheet1';
+  wb = wb.replace('</sheets>', `</sheets><definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'${sname}'!$B$1:$Z$33</definedName></definedNames>`);
+  const files = [];
+  for (const [name, data] of H.T.files) {
+    let d = data;
+    if (name === 'xl/worksheets/sheet1.xml') d = xmlOut(sheet);
+    else if (name === 'xl/styles.xml') d = xmlOut(H.styles);
+    else if (name === 'xl/workbook.xml') d = wb;
+    else if (name === 'xl/drawings/vmlDrawing1.vml') d = vml;
+    else if (ctrlFiles.has(name)) d = dec.decode(data).replace('objectType="CheckBox"', 'objectType="CheckBox" checked="Checked"');
+    files.push({ name, data: d });
+  }
+  return zipStore(files);
+}
+
+/* ---------- PDF：元の半紙の罫線・文字・チェックをそのまま描く ---------- */
+function hanshiModel(H) {
+  const sheet = H.sheet, st = H.styles, ss = H.T.ss, q = (d, t) => [...d.getElementsByTagNameNS(XNS, t)];
+  const kids = (el, t) => el ? [...el.children].filter(x => x.localName === t) : [];
+  const fonts = kids(q(st, 'fonts')[0], 'font').map(f => {
+    const g = t => kids(f, t)[0];
+    const rgb = g('color')?.getAttribute('rgb');
+    return { sz: +(g('sz')?.getAttribute('val') || 11), b: !!g('b'), color: rgb ? '#' + rgb.slice(-6) : '#000' };
+  });
+  const theme = [[255, 255, 255], [0, 0, 0], [231, 230, 230], [68, 84, 106]];
+  const fills = kids(q(st, 'fills')[0], 'fill').map(f => {
+    const p = kids(f, 'patternFill')[0]; if (!p || p.getAttribute('patternType') !== 'solid') return null;
+    const fg = kids(p, 'fgColor')[0]; if (!fg) return null;
+    if (fg.getAttribute('rgb')) return '#' + fg.getAttribute('rgb').slice(-6);
+    const base = theme[+fg.getAttribute('theme')] || [255, 255, 255], tint = +(fg.getAttribute('tint') || 0);
+    const c = base.map(v => Math.round(tint < 0 ? v * (1 + tint) : v + (255 - v) * tint));
+    return `rgb(${c.join(',')})`;
+  });
+  const borders = kids(q(st, 'borders')[0], 'border').map(b => {
+    const o = {}; for (const s of ['left', 'right', 'top', 'bottom']) { const e = kids(b, s)[0]; o[s] = e && e.getAttribute('style') || ''; } return o;
+  });
+  const xfs = kids(q(st, 'cellXfs')[0], 'xf').map(x => {
+    const al = kids(x, 'alignment')[0];
+    return { font: fonts[+(x.getAttribute('fontId') || 0)], fill: fills[+(x.getAttribute('fillId') || 0)], bd: borders[+(x.getAttribute('borderId') || 0)], fmt: +(x.getAttribute('numFmtId') || 0),
+      h: al?.getAttribute('horizontal') || 'general', v: al?.getAttribute('vertical') || 'bottom', shrink: al?.getAttribute('shrinkToFit') === '1' };
+  });
+  const colW = []; for (const c of q(sheet, 'col')) for (let i = +c.getAttribute('min'); i <= Math.min(+c.getAttribute('max'), 40); i++) colW[i] = +c.getAttribute('width') * 5.63;
+  const defH = +(q(sheet, 'sheetFormatPr')[0]?.getAttribute('defaultRowHeight') || 15);
+  const rowH = [], cells = [];
+  for (const r of q(sheet, 'row')) {
+    const rn = +r.getAttribute('r'); if (r.getAttribute('ht')) rowH[rn] = +r.getAttribute('ht');
+    for (const c of kids(r, 'c')) {
+      const ref = c.getAttribute('r'), m = /^([A-Z]+)(\d+)$/.exec(ref), t = c.getAttribute('t');
+      const vEl = kids(c, 'v')[0];
+      let val = t === 's' ? ss[+vEl?.textContent] : t === 'inlineStr' ? kids(kids(c, 'is')[0], 't').map(x => x.textContent).join('') : vEl ? vEl.textContent : '';
+      if (t !== 's' && t !== 'inlineStr' && t !== 'str' && val !== '' && val != null) val = Number(val);
+      cells.push({ r: rn, c: colNum(m[1]), x: xfs[+(c.getAttribute('s') || 0)], val });
+    }
+  }
+  const merges = q(sheet, 'mergeCell').map(m => { const [a, b] = m.getAttribute('ref').split(':'), A = /^([A-Z]+)(\d+)$/.exec(a), B = /^([A-Z]+)(\d+)$/.exec(b || a); return { c1: colNum(A[1]), r1: +A[2], c2: colNum(B[1]), r2: +B[2] }; });
+  const ctrls = [...sheet.getElementsByTagNameNS('*', 'control')].map(c => {
+    const a = [...c.getElementsByTagNameNS('*', 'anchor')][0]; if (!a) return null;
+    const pos = tag => { const e = [...a.children].find(x => x.localName === tag), g = n => +[...e.children].find(x => x.localName === n).textContent; return { col: g('col'), colOff: g('colOff'), row: g('row'), rowOff: g('rowOff') }; };
+    return { name: c.getAttribute('name'), from: pos('from'), to: pos('to') };
+  }).filter(Boolean);
+  return { colW, rowH: r => rowH[r] ?? defH, cells, merges, ctrls, checks: H.checks };
+}
+function drawHanshi(M, dpi = 200) {
+  const C1 = 2, C2 = 26, R1 = 1, R2 = 33, PW = 595.28, PH = 841.89;
+  const X = [], Y = [];
+  X[C1] = 0; for (let c = C1; c <= C2; c++) X[c + 1] = X[c] + (M.colW[c] || 9 * 5.63);
+  Y[R1] = 0; for (let r = R1; r <= R2; r++) Y[r + 1] = Y[r] + M.rowH(r);
+  const W = X[C2 + 1], H = Y[R2 + 1], s = Math.min((PW - 36) / W, (PH - 36) / H, 1.04);
+  const ox = (PW - W * s) / 2, oy = 22, K = dpi / 72;
+  const cv = document.createElement('canvas'); cv.width = Math.round(PW * K); cv.height = Math.round(PH * K);
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+  g.setTransform(K * s, 0, 0, K * s, ox * K, oy * K); // ここから先は「用紙のpt（拡大前）」で描く
+  const colX = (c, off = 0) => X[Math.max(C1, Math.min(C2 + 1, c))] + off, rowY = (r, off = 0) => Y[Math.max(R1, Math.min(R2 + 1, r))] + off;
+  const mAt = new Map(), covered = new Set();
+  for (const m of M.merges) { mAt.set(m.r1 * 100 + m.c1, m); for (let r = m.r1; r <= m.r2; r++) for (let c = m.c1; c <= m.c2; c++) if (r !== m.r1 || c !== m.c1) covered.add(r * 100 + c); }
+  const inArea = x => x.r >= R1 && x.r <= R2 && x.c >= C1 && x.c <= C2;
+  // 塗り
+  for (const x of M.cells) {
+    if (!inArea(x) || !x.x.fill || covered.has(x.r * 100 + x.c) || x.x.fill === 'rgb(255,255,255)') continue;
+    const m = mAt.get(x.r * 100 + x.c) || { c1: x.c, r1: x.r, c2: x.c, r2: x.r };
+    g.fillStyle = x.x.fill; g.fillRect(X[m.c1], Y[m.r1], X[m.c2 + 1] - X[m.c1], Y[m.r2 + 1] - Y[m.r1]);
+  }
+  // 文字
+  for (const x of M.cells) {
+    if (!inArea(x) || x.val === '' || x.val == null || covered.has(x.r * 100 + x.c)) continue;
+    const m = mAt.get(x.r * 100 + x.c), cx1 = X[x.c], cx2 = m ? X[m.c2 + 1] : X[x.c + 1], cy1 = Y[x.r], cy2 = m ? Y[m.r2 + 1] : Y[x.r + 1];
+    const f = x.x.font || { sz: 11 }, isNum = typeof x.val === 'number';
+    const txt = isNum ? (x.x.fmt === 200 ? '¥' + x.val.toLocaleString('ja-JP') : x.x.fmt === 3 ? x.val.toLocaleString('ja-JP') : String(x.val)) : String(x.val);
+    g.font = `${f.b ? 'bold ' : ''}${f.sz}px ${HFONT}`; g.fillStyle = f.color || '#000'; g.textBaseline = 'middle';
+    const pad = 2, aw = cx2 - cx1 - pad * 2; let w = g.measureText(txt).width, sx = 1;
+    if ((m || x.x.shrink) && w > aw) sx = aw / w;
+    let h = x.x.h; if (h === 'general') h = isNum ? 'right' : 'left'; if (h === 'centerContinuous' || h === 'distributed') h = 'center';
+    let tx = h === 'right' ? cx2 - pad - w * sx : h === 'center' ? (cx1 + cx2) / 2 - w * sx / 2 : cx1 + pad;
+    const ty = x.x.v === 'top' ? cy1 + f.sz * 0.65 : x.x.v === 'center' ? (cy1 + cy2) / 2 : cy2 - f.sz * 0.6;
+    g.save(); g.translate(tx, ty); g.scale(sx, 1); g.fillText(txt, 0, 0); g.restore();
+  }
+  // 罫線
+  const LW = { thin: 0.6, medium: 1.4, thick: 2.2, hair: 0.4, dotted: 0.6, dashed: 0.6, mediumDashed: 1.2, double: 0.5 };
+  function edge(x1, y1, x2, y2, style) {
+    if (!style) return;
+    g.strokeStyle = '#000'; g.lineWidth = LW[style] || 0.6; g.lineCap = 'butt';
+    g.setLineDash(style === 'dotted' ? [0.7, 1.4] : style === 'hair' ? [0.5, 0.9] : /dashed/i.test(style) ? [3, 2] : []);
+    const ln = (dx, dy) => { g.beginPath(); g.moveTo(x1 + dx, y1 + dy); g.lineTo(x2 + dx, y2 + dy); g.stroke(); };
+    if (style === 'double') { const v = x1 === x2; ln(v ? -0.9 : 0, v ? 0 : -0.9); ln(v ? 0.9 : 0, v ? 0 : 0.9); } else ln(0, 0);
+  }
+  const mOf = (r, c) => M.merges.find(m => r >= m.r1 && r <= m.r2 && c >= m.c1 && c <= m.c2);
+  for (const x of M.cells) {
+    if (!inArea(x)) continue;
+    const b = x.x.bd, x1 = X[x.c], x2 = X[x.c + 1], y1 = Y[x.r], y2 = Y[x.r + 1], m = mOf(x.r, x.c);
+    // 結合したセルの内側の線は描かない（Excelと同じ）
+    if (!m || x.r === m.r1) edge(x1, y1, x2, y1, b.top);
+    if (!m || x.r === m.r2) edge(x1, y2, x2, y2, b.bottom);
+    if (!m || x.c === m.c1) edge(x1, y1, x1, y2, b.left);
+    if (!m || x.c === m.c2) edge(x2, y1, x2, y2, b.right);
+  }
+  g.setLineDash([]);
+  // チェックボックス
+  for (const c of M.ctrls) {
+    const x = colX(c.from.col + 1, c.from.colOff / 12700), y1 = rowY(c.from.row + 1, c.from.rowOff / 12700), y2 = rowY(c.to.row + 1, c.to.rowOff / 12700);
+    if (c.from.row + 1 > R2) continue;
+    const sz = 7, bx = x + 1.5, by = (y1 + y2) / 2 - sz / 2;
+    g.fillStyle = '#fff'; g.fillRect(bx, by, sz, sz);
+    g.strokeStyle = '#000'; g.lineWidth = 0.5; g.strokeRect(bx, by, sz, sz);
+    if (M.checks.has(c.name)) {
+      g.lineWidth = 1.3; g.lineJoin = 'round'; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(bx + 1.3, by + 3.7); g.lineTo(bx + 3, by + 5.6); g.lineTo(bx + 6.2, by + 1.2); g.stroke();
+    }
+  }
+  return cv;
+}
+async function hanshiCanvas(a, dpi) { return drawHanshi(hanshiModel(await buildHanshi(a)), dpi); }
+
+/* ---------- 書き出し・送る ---------- */
+const fileBaseA = a => ['半紙', a.no || '番号なし', safe(a.kojiName || a.irai).slice(0, 24)].filter(Boolean).join('_');
+function readyA() {
+  const ck = checkNoA(curA);
+  if (ck.lv === 'err') { toast('管理番号を確かめてください：' + ck.msg, true); $('[data-a="no"]').focus(); return false; }
+  syncVendors(curA); return true;
+}
+async function makeFilesA(a, kinds) {
+  const out = [];
+  if (kinds.includes('pdf')) out.push(new File([await buildPdf([await hanshiCanvas(a, 200)], `新規案件登録用紙 ${a.no}`)], fileBaseA(a) + '.pdf', { type: 'application/pdf' }));
+  if (kinds.includes('xlsx')) out.push(new File([await buildHanshiXlsx(a)], fileBaseA(a) + '.xlsx', { type: XLSX_MIME }));
+  if (kinds.includes('json')) {
+    const x = JSON.parse(JSON.stringify(a)); x.files = [];
+    out.push(new File([JSON.stringify({ app: 'mitsumori-hanshi', ver: 1, savedAt: new Date().toISOString(), anken: x }, null, 1)], fileBaseA(a) + '_取込み用.json', { type: 'application/json' }));
+  }
+  return out;
+}
+async function runA(fn) { try { await fn(); } catch (e) { console.error(e); toast('うまく作れませんでした：' + e.message, true); } }
+$('#bPdfA').onclick = () => runA(async () => { if (!readyA()) return; const f = await makeFilesA(curA, ['pdf']); window.__lastA = f; deliver(f, 'PDF'); });
+$('#bXlsxA').onclick = () => runA(async () => { if (!readyA()) return; const f = await makeFilesA(curA, ['xlsx']); window.__lastA = f; deliver(f, 'Excel'); });
+$('#bPrevA').onclick = () => runA(async () => {
+  syncVendors(curA);
+  const url = (await hanshiCanvas(curA, 110)).toDataURL('image/png');
+  $('#mbox').innerHTML = `<div class="toolbar"><h2 style="margin:0">仕上がり</h2><div class="sp"></div><button class="pri" id="pvPdf">PDF</button><button class="pri" id="pvX">Excel</button><button id="pvClose">閉じる</button></div><div class="pages"><img src="${url}" alt="半紙"></div>`;
+  $('#modal').hidden = false;
+  $('#pvClose').onclick = closeModal; $('#pvPdf').onclick = () => $('#bPdfA').click(); $('#pvX').onclick = () => $('#bXlsxA').click();
+});
+function mailText(a) {
+  const subject = `【半紙】${a.no} ${a.kojiName || a.irai || ''}`.trim();
+  const L = [`管理番号：${a.no}`, `受付日：${dateShort(a.uketsuke)}`, `案件担当者：${tantoName(a)}`, `依頼者：${a.irai}${a.iraiTanto ? '（' + a.iraiTanto + '）' : ''}`,
+    `現場先：${a.genba}`, `依頼内容：${a.naiyo.join('・')}`, `工事名称：${a.kojiName}`, '', '新規案件登録用紙（半紙）のPDF・Excelと、取込み用のファイル（.json）を添付します。'];
+  return { subject, body: L.join('\n') };
+}
+$('#bSendA').onclick = () => runA(async () => {
+  if (!readyA()) return;
+  const a = curA, files = await makeFilesA(a, ['pdf', 'xlsx', 'json']), { subject, body } = mailText(a);
+  window.__lastA = files;
+  const to = set.soumuMail || '';
+  const kb = f => f.size > 1048576 ? (f.size / 1048576).toFixed(1) + 'MB' : Math.ceil(f.size / 1024) + 'KB';
+  $('#mbox').innerHTML = `<h2>総務さんへ送る</h2>` +
+    `<div class="setform" style="margin-bottom:10px"><label>宛先</label><div>${to ? escA(to) + ' <button class="sm" id="cpTo">コピー</button>' : '<span class="hint">「設定」で総務さんのメールアドレスを入れておくと、ここに出ます</span>'}</div>` +
+    `<label>件名</label><div>${escA(subject)} <button class="sm" id="cpSub">コピー</button></div>` +
+    `<label>添付</label><div class="hint">${files.map(f => `${escA(f.name)}（${kb(f)}）`).join('<br>')}</div></div>` +
+    (IS_MOBILE
+      ? `<button class="pri" id="sGo" style="width:100%;padding:12px">📤 メールで送る</button><p class="hint">メールの画面が開いたら、宛先に総務さんを入れて送ってください。Gmailから送ると、送った半紙は自分のGmailの「送信済み」に残ります（件名の【半紙】で探せます）。</p>`
+      : `<button class="pri" id="sGo" style="width:100%;padding:12px">ファイルを作って Gmail を開く</button><p class="hint">ダウンロードフォルダに3つのファイルができます。開いたGmailの画面に、その3つをドラッグして添付してから送ってください。送った半紙は自分のGmailの「送信済み」に残ります。</p>`) +
+    '<div class="toolbar" style="margin:8px 0 0"><div class="sp"></div><button id="sClose">閉じる</button></div>';
+  $('#modal').hidden = false;
+  const cp = async (s, what) => { try { await navigator.clipboard.writeText(s); toast(what + 'をコピーしました'); } catch (e) { toast('コピーできませんでした', true); } };
+  if ($('#cpTo')) $('#cpTo').onclick = () => cp(to, '宛先');
+  $('#cpSub').onclick = () => cp(subject, '件名');
+  $('#sClose').onclick = closeModal;
+  const done = () => { a.sentAt = Date.now(); touchA(); saveAnkens(); };
+  $('#sGo').onclick = async () => {
+    if (IS_MOBILE) {
+      const data = { files, title: subject, text: body };
+      if (navigator.canShare && navigator.canShare(data)) {
+        try { await navigator.share(data); done(); closeModal(); toast('送りました'); } catch (e) { if (e.name !== 'AbortError') toast('送れませんでした：' + e.message, true); }
+      } else { files.forEach(f => download(f, f.name)); done(); toast('この携帯では直接送れないので保存しました'); }
+    } else {
+      files.forEach(f => download(f, f.name));
+      window.open('https://mail.google.com/mail/?view=cm&fs=1&' + new URLSearchParams({ to, su: subject, body }), '_blank');
+      done(); closeModal();
+    }
+  };
+});
+/* パソコン：共有フォルダなどに保存（選んだフォルダを覚えておく） */
+$('#bFolderA').onclick = () => runA(async () => {
+  if (!readyA()) return;
+  if (!window.showDirectoryPicker) { const f = await makeFilesA(curA, ['pdf', 'xlsx']); f.forEach(x => download(x, x.name)); return toast('このブラウザではフォルダを選べないので、ダウンロードしました'); }
+  let rec = null; try { rec = await fget('__dir'); } catch (e) { }
+  const a = curA;
+  const save = async h => {
+    if ((await h.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await h.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('フォルダに書き込めませんでした', true);
+    const files = await makeFilesA(a, ['pdf', 'xlsx']);
+    for (const f of files) { const fh = await h.getFileHandle(f.name, { create: true }), w = await fh.createWritable(); await w.write(f); await w.close(); }
+    closeModal(); toast(`「${h.name}」に保存しました`);
+  };
+  const pick = async () => { const h = await window.showDirectoryPicker({ id: 'hanshi', mode: 'readwrite' }); try { await fput({ id: '__dir', handle: h }); } catch (e) { } await save(h); };
+  if (!rec || !rec.handle) return pick().catch(e => { if (e.name !== 'AbortError') throw e; });
+  $('#mbox').innerHTML = `<h2>フォルダに保存</h2><p>半紙のPDFとExcelを保存します。</p><p>前回のフォルダ：<b>${escA(rec.handle.name)}</b></p>` +
+    '<div class="toolbar" style="margin:8px 0 0"><div class="sp"></div><button id="dfClose">やめる</button><button id="dfPick">別のフォルダを選ぶ</button><button class="pri" id="dfSame">このフォルダに保存</button></div>';
+  $('#modal').hidden = false;
+  $('#dfClose').onclick = closeModal;
+  $('#dfSame').onclick = () => runA(() => save(rec.handle));
+  $('#dfPick').onclick = () => runA(() => pick().catch(e => { if (e.name !== 'AbortError') throw e; }));
+});
+
+/* ---------- 取り込み（携帯からメールで来た半紙） ---------- */
+function mergeAnkens(list) {
+  let add = 0, upd = 0;
+  for (const x of list) {
+    if (!x || !x.id) continue;
+    const i = ankens.findIndex(a => a.id === x.id);
+    if (i < 0) { ankens.push(Object.assign(newAnken(), x, { files: [] })); add++; }
+    else if ((x.updatedAt || 0) > (ankens[i].updatedAt || 0)) { ankens[i] = Object.assign(newAnken(), x, { files: ankens[i].files || [] }); upd++; }
+  }
+  if (add || upd) saveAnkens();
+  return { add, upd };
+}
+$('#bImportA').onclick = () => $('#fImportA').click();
+$('#fImportA').onchange = async e => {
+  const fl = [...e.target.files]; e.target.value = ''; const list = []; let bad = 0;
+  for (const f of fl) {
+    try { const d = JSON.parse(await f.text()); if (d.app === 'mitsumori-hanshi' && d.anken) list.push(d.anken); else if (d.app === 'mitsumori' && Array.isArray(d.ankens)) list.push(...d.ankens); else bad++; }
+    catch (er) { bad++; }
+  }
+  const r = mergeAnkens(list); renderListA();
+  toast(`取り込みました（新しく${r.add}件・更新${r.upd}件${bad ? `・読めなかったファイル${bad}件` : ''}）`, bad > 0);
+};
+
 /* ================= 起動 ================= */
-window.addEventListener('beforeunload', () => { clearTimeout(tSave); if (cur) saveDocs(); });
-window.__app = { paginate, renderAll, buildXlsx, buildPdf, calc, checkAnken, get docs() { return docs; }, get cur() { return cur; } };
+const saveAll = () => { clearTimeout(tSave); clearTimeout(tSaveA); if (cur) saveDocs(); if (curA) saveAnkens(); };
+window.addEventListener('beforeunload', saveAll);
+window.__app = { paginate, renderAll, buildXlsx, buildPdf, calc, checkAnken, buildHanshi, buildHanshiXlsx, hanshiCanvas, makeFilesA, mergeAnkens,
+  get docs() { return docs; }, get cur() { return cur; }, get ankens() { return ankens; }, get curA() { return curA; } };
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { clearTimeout(tSave); if (cur) saveDocs(); } });
-window.addEventListener('pagehide', () => { clearTimeout(tSave); if (cur) saveDocs(); });
-refreshLists(); renderList(); showView('home');
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveAll(); });
+window.addEventListener('pagehide', saveAll);
+if (IS_MOBILE) $('#bFolderA').hidden = true; else $('#bCam').hidden = true;
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+refreshLists(); renderList(); renderListA(); showView('homeA');
+// 作業指示書アプリなどから「?anken=番号」で来たときは、その半紙を開く
+(() => {
+  const no = new URLSearchParams(location.search).get('anken'); if (!no) return;
+  history.replaceState(null, '', location.pathname);
+  const a = ankens.find(x => x.no === no); if (a) openAnken(a.id);
+})();
 </script>
 </body>
 </html>
