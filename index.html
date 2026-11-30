@@ -118,7 +118,8 @@ textarea{width:100%;min-height:70px;resize:vertical}
 @media(max-width:760px){
   body{font-size:15px}
   input,select,textarea{font-size:16px}
-  .bar{padding:8px 12px;gap:8px}
+  .bar{padding:8px 12px;gap:6px 8px;flex-wrap:wrap}
+  .bar h1{flex:1 1 100%}
   .bar h1{font-size:15px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   #saved{display:none}
   #bSettings{padding:5px 8px;font-size:12px}
@@ -190,7 +191,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
   <h1 id="hTitle">見積アプリ</h1>
   <span id="saved"></span>
   <div class="sp"></div>
-  <div class="tabs" id="tabs"><button data-tab="homeA">案件（半紙）</button><button data-tab="home">見積</button></div>
+  <div class="tabs" id="tabs"><button data-tab="homeA">案件（半紙）</button><button data-tab="home">見積</button><button data-tab="homeI">請求書</button></div>
   <button id="bSync" hidden></button>
   <button id="bSettings">設定</button>
 </header>
@@ -368,6 +369,10 @@ textarea{width:100%;min-height:70px;resize:vertical}
         </table>
         <div id="sVendors" style="margin-top:6px"></div>
       </div>
+      <div class="inner">
+        <b>請求</b>
+        <div id="sInv" style="margin-top:6px"></div>
+      </div>
     </div>
   </div>
   <div class="card">
@@ -452,6 +457,92 @@ textarea{width:100%;min-height:70px;resize:vertical}
   <div class="card">
     <h2>特記事項 <span class="hint">（注文書と注文請書の表の下に出ます）</span></h2>
     <textarea data-o="note" rows="4" placeholder="例&#10;・作業後は清掃のうえ、完了報告をお願いします"></textarea>
+  </div>
+</main>
+
+<main id="homeI" hidden>
+  <div class="toolbar">
+    <button class="pri" id="bNewMonth">＋ 元請けの月まとめ請求書</button>
+    <input id="qI" placeholder="請求No.・宛先・件名で探す" style="width:280px">
+    <select id="fStatusI"><option value="">すべての状態</option><option>作成中</option><option>送付済み</option><option>入金済み</option></select>
+  </div>
+  <p class="hint" style="margin:0 0 10px">工事ごとの請求書は、見積の画面の「請求」の欄にある「請求書を作る」から作ります。</p>
+  <table class="list">
+    <thead><tr><th>請求No.</th><th>請求日</th><th>宛先</th><th>件名</th><th class="num">請求金額</th><th>種類</th><th>状態</th></tr></thead>
+    <tbody id="listI"></tbody>
+  </table>
+  <p id="emptyI" class="empty" hidden></p>
+</main>
+
+<main id="editI" hidden>
+  <div class="toolbar">
+    <button id="bBackI">← 戻る</button>
+    <div class="sp"></div>
+    <button id="bPrevI">仕上がりを見る</button>
+    <button class="pri" id="bPdfI">PDFを作る</button>
+    <button class="pri" id="bXlsxI">Excelを作る</button>
+    <button class="pri" id="bSendI">📤 メールで送る</button>
+    <button class="danger" id="bDelI">削除</button>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h2 id="iHead">請求書の基本</h2>
+      <div class="form">
+        <label>請求No.</label><div><b id="iNo"></b> <span class="hint" id="iFrom"></span></div>
+        <label>請求日</label><input type="date" data-iv="date">
+        <label>宛先</label>
+        <div class="row wide"><input data-iv="toName" list="dl-to"><select data-iv="honor" style="flex:none;width:80px"><option>御中</option><option>様</option></select></div>
+        <label>メール</label><input class="wide" data-iv="mail" type="email" inputmode="email" placeholder="宛先のメールアドレス（送るときに使います）">
+        <label>件名</label><input class="wide" data-iv="kenmei">
+        <label class="iK">工事場所</label><input class="wide iK" data-iv="basho">
+        <label class="iM">対象の月</label><input class="iM" type="month" data-iv="month">
+        <label>お支払条件</label><input class="wide" data-iv="shiharai" placeholder="例 月末締め翌月末振込">
+        <label class="iK">分割請求</label>
+        <label class="wide iK" style="text-align:left;color:inherit"><input type="checkbox" data-iv="bunkatsu"> 分けて請求する（出来高・前払いなど。今回の分だけ金額を入れます）</label>
+      </div>
+      <div id="iSplit" class="inner" hidden>
+        <table class="sum">
+          <tr><td>契約金額（見積・税抜）</td><td class="num" id="iKeiyaku"></td></tr>
+          <tr><td>これまでの請求（税抜）</td><td class="num" id="iPrevAmt"></td></tr>
+          <tr><td><b>今回の請求額（税抜）</b></td><td class="num"><input data-iv="konkai" inputmode="numeric" style="width:140px;text-align:right" placeholder="例 1000000"></td></tr>
+          <tr><td>請求したあとの残り（税抜）</td><td class="num" id="iZan"></td></tr>
+        </table>
+        <label class="fld" style="margin-top:8px"><span>請求書に書く説明</span><input data-iv="kaiLbl" placeholder="例 出来高（第2回）　※空なら「分割請求（第◯回）」"></label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>金額</h2>
+      <table class="sum">
+        <tr><td id="iSubLbl">小計（税抜）</td><td class="num" id="iSub"></td></tr>
+        <tr><td id="iTaxLbl">消費税</td><td class="num" id="iTax"></td></tr>
+        <tr class="big"><td>ご請求金額（税込）</td><td class="num" id="iTot"></td></tr>
+      </table>
+      <div class="inner">
+        <b>やりとり</b>
+        <div style="display:grid;gap:6px;margin-top:6px">
+          <label style="color:inherit"><input type="checkbox" id="iSent"> 宛先に送った <span class="hint" id="iSentAt"></span></label>
+          <label style="color:inherit"><input type="checkbox" id="iPaid"> 入金があった <span class="hint" id="iPaidAt"></span></label>
+        </div>
+      </div>
+      <p class="hint" id="iBankMsg"></p>
+    </div>
+  </div>
+  <div class="card" id="iRowsCard">
+    <h2>明細 <span class="hint" id="iRowsHint">（金額は税抜）</span></h2>
+    <div class="rowsWrap">
+      <table class="rows ordRows">
+        <thead><tr><th style="width:40px">No</th><th style="min-width:380px">品名 ／ 仕様・内訳</th><th style="width:74px">数量</th><th style="width:66px">単位</th><th style="width:104px">単価</th><th class="num" style="width:110px">金額</th><th style="width:40px"></th></tr></thead>
+        <tbody id="iRows"></tbody>
+      </table>
+    </div>
+    <div class="addrow">
+      <button id="bAddI">＋ 行を追加</button>
+      <button id="bRefillI">見積から入れ直す</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>備考 <span class="hint">（振込先の下に出ます。振込先は「設定」で入れます）</span></h2>
+    <textarea data-iv="note" rows="3"></textarea>
   </div>
 </main>
 
@@ -562,9 +653,9 @@ function checkAnken(d) {
 let view = 'homeA';
 function showView(v) {
   view = v;
-  for (const id of ['home', 'edit', 'homeA', 'editA', 'editO']) $('#' + id).hidden = v !== id;
-  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === v || ((v === 'edit' || v === 'editO') && b.dataset.tab === 'home') || (v === 'editA' && b.dataset.tab === 'homeA')));
-  if (v === 'home' || v === 'homeA') $('#hTitle').textContent = v === 'home' ? '見積の一覧' : '案件（半紙）の一覧';
+  for (const id of ['home', 'edit', 'homeA', 'editA', 'editO', 'homeI', 'editI']) $('#' + id).hidden = v !== id;
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === v || ((v === 'edit' || v === 'editO') && b.dataset.tab === 'home') || (v === 'editA' && b.dataset.tab === 'homeA') || (v === 'editI' && b.dataset.tab === 'homeI')));
+  if (v === 'home' || v === 'homeA' || v === 'homeI') $('#hTitle').textContent = { home: '見積の一覧', homeA: '案件（半紙）の一覧', homeI: '請求書の一覧' }[v];
   window.scrollTo(0, 0);
 }
 function renderList() {
@@ -757,6 +848,7 @@ function updTotals() {
       return `<div style="display:flex;gap:6px;align-items:center;margin:3px 0"><span style="flex:1">${esc(k)}${v.labor ? ' <span class="pill">材料支給あり</span>' : ''}</span><span class="num">${yen(v.amt)}</span>` +
         (ok ? `<button class="sm${o ? '' : ' pri'}" data-order="${escA(k)}">${o ? '注文書（' + st + '）' : '注文書を作る'}</button>` : '') + '</div>';
     }).join('') : '';
+  renderInvBox();
 }
 
 /* ボタン */
@@ -837,7 +929,7 @@ function buildBlocks(d) {
 function paginate(d) {
   const c = calc(d), blocks = buildBlocks(d);
   const tot = d.taxIn
-    ? [{ k: 'sum', label: '小　計', v: c.sub }, { k: 'sum', label: `消費税（${c.rate}%）`, v: c.tax }, { k: 'sum', label: '合　計', v: c.total, bold: true }]
+    ? [{ k: 'sum', label: d.subLbl || '小　計', v: c.sub },{ k: 'sum', label: `消費税（${c.rate}%）`, v: c.tax }, { k: 'sum', label: '合　計', v: c.total, bold: true }]
     : [{ k: 'sum', label: '合計（税抜）', v: c.sub, bold: true }];
   const pages = []; let pg = [];
   const cap = () => (pages.length === 0 ? CAP1 : CAPN) - 1; // 1行は「本頁小計」用に空けておく
@@ -1066,10 +1158,10 @@ function renderPage(d, pg, pi, N, c, dpi = 200, M = mitsuMeta(d)) {
     tableY = BODYN - ROW_H;
   }
   if (pg.kind === 'note') {
-    drawNote(P, pg.note, tableY, pg.cont ? '特記事項（つづき）' : '特記事項');
+    drawNote(P, pg.note, tableY, (M.noteTitle || '特記事項') + (pg.cont ? '（つづき）' : ''));
   } else {
     const yEnd = drawTable(P, pg.lines, tableY);
-    if (pg.note) drawNote(P, pg.note, yEnd + 5, '特記事項');
+    if (pg.note) drawNote(P, pg.note, yEnd + 5, M.noteTitle || '特記事項');
     else if (!last) P.text('次のページへ続く →', 195, yEnd + 4, { pt: 7.5, al: 'right', color: GRAY });
   }
   P.line(15, 287, 195, 287, 0.15, LINE);
@@ -1226,7 +1318,7 @@ function buildXlsx(d, M = mitsuMeta(d)) {
     sLb = S.s({ sz: 11, b: true, h: 'right', bd: 'all' }), sTb = S.s({ sz: 11, b: true, h: 'right', bd: 'all', fmt: 'money' });
   let totR; const topLine = r;
   if (d.taxIn) {
-    putM(r, 3, 5, '小　計', sL); put(r, 6, c.sub, sM, `SUM(F${first}:F${lastItem})`); heights[r] = 20; const sr = r; r++;
+    putM(r, 3, 5, d.subLbl || '小　計', sL); put(r, 6, c.sub, sM, `SUM(F${first}:F${lastItem})`); heights[r] = 20; const sr = r; r++;
     putM(r, 3, 5, `消費税（${c.rate}%）`, sL); put(r, 6, c.tax, sM, `ROUNDDOWN(F${sr}*${c.rate}/100,0)`); heights[r] = 20; r++;
     putM(r, 3, 5, '合　計', sLb); put(r, 6, c.total, sTb, `F${sr}+F${sr + 1}`); heights[r] = 22; totR = r; r++;
   } else {
@@ -1238,7 +1330,7 @@ function buildXlsx(d, M = mitsuMeta(d)) {
   const noteLines = d.note && d.note.trim() ? wrapMM(d.note, NOTE_W, PT.note) : [];
   if (noteLines.length) {
     r++;
-    put(r, 1, '特記事項', S.s({ sz: 9, b: true })); heights[r] = 18; r++;
+    put(r, 1, M.noteTitle || '特記事項', S.s({ sz: 9, b: true })); heights[r] = 18; r++;
     noteLines.forEach((s, i) => {
       const bd = { l: 'thin', r: 'thin', t: i === 0 ? 'thin' : null, b: i === noteLines.length - 1 ? 'thin' : null };
       putM(r, 1, LC, s, S.s({ sz: 9, bd })); heights[r] = 15; r++;
@@ -1347,7 +1439,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal
 
 /* ================= 控え（バックアップ） ================= */
 $('#bBackup').onclick = () => {
-  const data = { app: 'mitsumori', ver: 1, savedAt: new Date().toISOString(), settings: set, docs, ankens, orders };
+  const data = { app: 'mitsumori', ver: 1, savedAt: new Date().toISOString(), settings: set, docs, ankens, orders, invs };
   const d = new Date();
   const name = `見積アプリ_控え_${IS_MOBILE ? '携帯_' : ''}${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}.json`;
   const file = new File([JSON.stringify(data, null, 1)], name, { type: 'application/json' });
@@ -1374,6 +1466,11 @@ $('#fRestore').onchange = async e => {
     if (i < 0) orders.push(o); else if ((o.updatedAt || 0) > (orders[i].updatedAt || 0)) orders[i] = o;
   }
   saveOrders(true);
+  for (const v of data.invs || []) {
+    const i = invs.findIndex(x => x.id === v.id);
+    if (i < 0) invs.push(v); else if ((v.updatedAt || 0) > (invs[i].updatedAt || 0)) invs[i] = v;
+  }
+  saveInvs(true);
   if (data.settings && confirm('控えに入っている設定も読み込みますか？')) { set = Object.assign({}, DEFAULT_SET, data.settings); saveSet(); }
   saveDocs(); refreshLists(); renderList(); renderListA(); pushAll();
   toast(`読み込みました（見積：新しく${add}件・更新${upd}件／半紙：新しく${ra.add}件・更新${ra.upd}件）`);
@@ -1384,6 +1481,7 @@ $('#bSettings').onclick = () => {
   const F = [['company', '会社名'], ['zip', '郵便番号'], ['addr', '住所'], ['tel', '電話'], ['fax', 'FAX'], ['invoice', 'インボイス登録番号'], ['kyoka', '建設業許可'], ['gyoshu', '業種'],
     ['tanto', '担当者（新しい見積に入る名前）'], ['torihiki', '取引方法（はじめの値）'], ['yuko', '有効期限（はじめの値）'], ['taxRate', '消費税率（%）'],
     ['sealName', '電子印鑑の名前（PDFの印）'],
+    ['bank', '振込先（請求書に出ます。例 ○○銀行 ○○支店 普通 口座番号）'], ['bankHolder', '口座名義（例 カ）ディーライズ）'],
     ['myName', '自分の名前（新しい半紙の案件担当者）'], ['soumuMail', '総務さんのメールアドレス（半紙の送り先）']];
   $('#mbox').innerHTML = '<h2>設定</h2><div class="setform">' +
     F.map(([k, l]) => `<label>${l}</label><input data-s="${k}" value="${escA(set[k])}">`).join('') +
@@ -1563,7 +1661,10 @@ $$('#tabs button').forEach(b => b.onclick = () => {
   if (view === 'edit') { saveDocs(); cur = null; retAnken = null; refreshLists(); }
   if (view === 'editA') leaveA(true);
   if (view === 'editO') { clearTimeout(tSaveO); saveOrders(); curO = null; }
-  if (b.dataset.tab === 'home') { renderList(); showView('home'); } else { renderListA(); showView('homeA'); }
+  if (view === 'editI') { clearTimeout(tSaveI); saveInvs(); curI = null; }
+  if (b.dataset.tab === 'home') { renderList(); showView('home'); }
+  else if (b.dataset.tab === 'homeI') { renderListI(); showView('homeI'); }
+  else { renderListA(); showView('homeA'); }
 });
 
 /* ---------- 入力画面 ---------- */
@@ -2322,6 +2423,322 @@ $('#bSendO').onclick = () => runA(async () => {
   };
 });
 
+/* =====================================================================
+   請求書
+   ・工事ごと：見積から作る。分割請求（出来高など）は今回の額だけ入れ、これまでの請求と残りを出す
+   ・月まとめ：元請けごとに、その月の受注の工事をまとめて1枚に
+   ・振込先は設定（本人が入れる）。インボイスの登録番号は会社の欄に出る
+   ===================================================================== */
+const LS_INV = 'mitsumori.inv.v1';
+let invs = load(LS_INV, []), curI = null, tSaveI = 0, retI = null;
+function saveInvs(noSync) {
+  try { localStorage.setItem(LS_INV, JSON.stringify(invs)); $('#saved').textContent = '保存しました ' + new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }); }
+  catch (e) { toast('保存できませんでした：' + e.message, true); }
+  if (!noSync) schedSync();
+}
+function touchI() { if (curI) curI.updatedAt = Date.now(); clearTimeout(tSaveI); $('#saved').textContent = '保存中…'; tSaveI = setTimeout(saveInvs, 400); }
+const invState = v => v.paidAt ? '入金済み' : v.sentAt ? '送付済み' : '作成中';
+const monthJa = m => { const x = /^(\d{4})-(\d{2})$/.exec(m || ''); return x ? `${+x[1]}年${+x[2]}月` : ''; };
+/* この見積の分が入っている請求書（工事ごと・月まとめの両方） */
+const invsOfDoc = docId => invs.filter(v => v.docId === docId || (v.type === 'month' && v.rows.some(r => r.docId === docId)));
+function invRowsFrom(d) {
+  return d.rows.filter(r => !isBlank(r) || (r.t === 'head' && r.name.trim())).map(r => ({ t: r.t, name: r.name, spec: r.spec || '', qty: r.qty, unit: r.unit, price: r.price }));
+}
+/* この見積の分として、v より前に請求した額（税抜） */
+function billedBefore(v) {
+  let s = 0;
+  for (const x of invs) {
+    if (x === v || (x.createdAt || 0) >= (v.createdAt || 0)) continue;
+    if (x.type === 'koji' && x.docId === v.docId) s += calc(invDoc(x)).sub;
+    else if (x.type === 'month') for (const r of x.rows) if (r.docId === v.docId) s += amtOf(r) || 0;
+  }
+  return s;
+}
+function splitInfo(v) {
+  const d = docs.find(x => x.id === v.docId);
+  const keiyaku = d ? calc(d).sub : null, prev = billedBefore(v), kon = num(v.konkai) || 0;
+  const kai = 1 + invs.filter(x => x !== v && x.type === 'koji' && x.docId === v.docId && (x.createdAt || 0) < (v.createdAt || 0)).length;
+  return { keiyaku, prev, kon, zan: keiyaku == null ? null : keiyaku - prev - kon, kai };
+}
+function invNote(v) {
+  const L = [];
+  if (set.bank) L.push(`お振込先　${set.bank}`);
+  if (set.bankHolder) L.push(`口座名義　${set.bankHolder}`);
+  if (v.note && v.note.trim()) { if (L.length) L.push(''); L.push(v.note.trim()); }
+  return L.join('\n');
+}
+function invDoc(v) {
+  let rows = v.rows;
+  if (v.type === 'koji' && v.bunkatsu) {
+    const s = splitInfo(v);
+    rows = [{ t: 'item', name: v.kenmei || '工事代金', spec: (v.kaiLbl || '').trim() || `分割請求（第${s.kai}回）`, qty: '1', unit: '式', price: String(num(v.konkai) ?? '') }];
+  }
+  return { rows, taxIn: true, note: invNote(v), subLbl: `${set.taxRate || 10}%対象 小計` };
+}
+function newInvKoji(d) {
+  const n = Math.max(0, ...invs.filter(v => v.type === 'koji' && v.ankenNo === d.ankenNo).map(v => +(String(v.no).split('-請').pop()) || 0)) + 1;
+  const prev = [...invs].reverse().find(v => v.toName === d.toName && v.mail);
+  const again = invs.some(v => v.docId === d.id);
+  return {
+    id: uid(), type: 'koji', docId: d.id, ankenNo: d.ankenNo, no: `${d.ankenNo}-請${n}`, date: todayISO(), toName: d.toName || '', honor: d.honor || '御中',
+    mail: prev ? prev.mail : '', kenmei: d.kenmei || '', basho: d.basho || '', month: '', shiharai: d.torihiki || set.torihiki || '',
+    bunkatsu: again, konkai: '', kaiLbl: '', note: '', rows: invRowsFrom(d), sentAt: 0, paidAt: 0, createdAt: Date.now(), updatedAt: Date.now(),
+  };
+}
+/* 月まとめ：その元請けの受注の見積で、まだどの請求書にも入っていないもの */
+const sameTo = (a, b) => toHalf(a || '').replace(/\s/g, '') === toHalf(b || '').replace(/\s/g, '');
+function monthRowsFrom(toName, selfId) {
+  return docs.filter(d => d.status === '受注' && sameTo(d.toName, toName) && !invsOfDoc(d.id).some(v => v.id !== selfId))
+    .sort((a, b) => String(a.ankenNo).localeCompare(String(b.ankenNo)))
+    .map(d => ({ t: 'item', docId: d.id, name: d.kenmei || '（件名なし）', spec: [d.ankenNo ? '案件No. ' + d.ankenNo : '', d.basho, d.endClient].filter(Boolean).join('　'), qty: '1', unit: '式', price: String(calc(d).sub) }));
+}
+function newInvMonth(toName, month) {
+  const n = Math.max(0, ...invs.filter(v => v.type === 'month' && v.month === month).map(v => +(String(v.no).split('-').pop()) || 0)) + 1;
+  const prev = [...invs].reverse().find(v => sameTo(v.toName, toName) && v.mail);
+  const d0 = docs.find(d => sameTo(d.toName, toName));
+  return {
+    id: uid(), type: 'month', docId: '', ankenNo: '', no: `${month.replace('-', '')}-${pad2(n)}`, date: todayISO(), toName, honor: d0 ? d0.honor || '御中' : '御中',
+    mail: prev ? prev.mail : '', kenmei: `${monthJa(month)}分 工事代金`, basho: '', month, shiharai: (d0 && d0.torihiki) || set.torihiki || '',
+    bunkatsu: false, konkai: '', kaiLbl: '', note: '', rows: monthRowsFrom(toName, null), sentAt: 0, paidAt: 0, createdAt: Date.now(), updatedAt: Date.now(),
+  };
+}
+
+/* ---------- 一覧 ---------- */
+function renderListI() {
+  const q = toHalf($('#qI').value).trim().toLowerCase(), fs = $('#fStatusI').value;
+  const list = invs.filter(v => (!fs || invState(v) === fs) && (!q || [v.no, v.toName, v.kenmei, v.ankenNo].join(' ').toLowerCase().includes(q)))
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.updatedAt - a.updatedAt);
+  const sc = { '作成中': '', '送付済み': 's1', '入金済み': 's2' };
+  $('#listI').innerHTML = list.map(v => `<tr data-id="${v.id}"><td>${escA(v.no)}</td><td>${dateShort(v.date)}</td><td>${escA(v.toName)} ${escA(v.honor)}</td><td>${escA(v.kenmei)}</td>` +
+    `<td class="num">${yen(calc(invDoc(v)).total)}</td><td>${v.type === 'month' ? '月まとめ' : v.bunkatsu ? '分割' : '工事ごと'}</td><td><span class="pill ${sc[invState(v)]}">${invState(v)}</span></td></tr>`).join('');
+  const e = $('#emptyI');
+  e.hidden = !!list.length;
+  e.textContent = invs.length ? '条件に合う請求書がありません。' : 'まだ請求書がありません。見積の画面の「請求書を作る」か、上の「＋ 元請けの月まとめ請求書」から作ってください。';
+}
+$('#qI').addEventListener('input', renderListI);
+$('#fStatusI').addEventListener('change', renderListI);
+$('#listI').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) { retI = null; openInv(tr.dataset.id); } });
+$('#bNewMonth').onclick = () => {
+  const d = new Date(), m = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+  const tos = [...new Set(docs.filter(x => x.status === '受注' && x.toName).map(x => x.toName.trim()))];
+  $('#mbox').innerHTML = '<h2>元請けの月まとめ請求書</h2><div class="setform">' +
+    `<label>元請け</label><input id="nmTo" list="dl-moto" placeholder="例 セントラル理研株式会社"><datalist id="dl-moto">${tos.map(t => `<option value="${escA(t)}">`).join('')}</datalist>` +
+    `<label>対象の月</label><input id="nmMonth" type="month" value="${m}"></div>` +
+    '<p class="hint" id="nmMsg" style="margin:10px 0 0">状態が「受注」で、まだ請求書に入っていない工事が入ります。あとで足したり消したりできます。</p>' +
+    '<div class="toolbar" style="margin:14px 0 0"><div class="sp"></div><button id="nmCancel">やめる</button><button class="pri" id="nmOk">作る</button></div>';
+  $('#modal').hidden = false;
+  const upd = () => { const t = $('#nmTo').value.trim(); if (!t) return; const n = monthRowsFrom(t, null).length; $('#nmMsg').textContent = n ? `まだ請求していない受注の工事が ${n} 件あります。この件数で作ります（あとで直せます）。` : 'この元請けで、まだ請求していない受注の工事はありません。空の請求書を作って、手で行を足すこともできます。'; };
+  $('#nmTo').addEventListener('input', upd);
+  $('#nmCancel').onclick = closeModal;
+  $('#nmOk').onclick = () => {
+    const t = $('#nmTo').value.trim(), mm = $('#nmMonth').value;
+    if (!t) { toast('元請けを入れてください', true); $('#nmTo').focus(); return; }
+    if (!mm) { toast('対象の月をえらんでください', true); return; }
+    const v = newInvMonth(t, mm); invs.push(v); saveInvs(); closeModal(); retI = null; openInv(v.id);
+    toast(v.rows.length ? `${v.rows.length}件の工事を入れました` : '工事が見つからなかったので、空で作りました');
+  };
+  setTimeout(() => { const x = $('#nmTo'); if (x) x.focus(); }, 50);
+};
+
+/* ---------- 見積の画面の「請求」の欄 ---------- */
+function renderInvBox() {
+  if (!cur) return;
+  const list = invsOfDoc(cur.id), c = calc(cur);
+  const billed = list.reduce((a, v) => a + (v.type === 'koji' ? calc(invDoc(v)).sub : v.rows.filter(r => r.docId === cur.id).reduce((s, r) => s + (amtOf(r) || 0), 0)), 0);
+  $('#sInv').innerHTML = list.map(v => `<div style="display:flex;gap:6px;align-items:center;margin:3px 0"><span style="flex:1">${escA(v.no)}${v.type === 'month' ? ' <span class="pill">月まとめ</span>' : v.bunkatsu ? ' <span class="pill">分割</span>' : ''}</span>` +
+    `<button class="sm" data-inv="${v.id}">${invState(v)}</button></div>`).join('') +
+    (list.length ? `<div class="hint">請求した額（税抜）${yen(billed)}／見積 ${yen(c.sub)}${c.sub - billed > 0 ? `（残り ${yen(c.sub - billed)}）` : ''}</div>` : '') +
+    `<button class="sm${list.length ? '' : ' pri'}" id="bNewInv" style="margin-top:6px">＋ 請求書を作る${list.length ? '（次の回）' : ''}</button>` +
+    (cur.status !== '受注' && !list.length ? '<div class="hint">受注になったら、ここから請求書を作れます</div>' : '');
+}
+$('#sInv').addEventListener('click', e => {
+  if (!cur) return;
+  const b = e.target.closest('[data-inv]');
+  if (b) { saveDocs(); retI = cur.id; openInv(b.dataset.inv); return; }
+  if (e.target.id !== 'bNewInv') return;
+  if (checkAnken(cur).lv === 'err') return toast('先に案件No.を正しく入れてください', true);
+  if (!cur.toName.trim()) return toast('先に宛先を入れてください', true);
+  saveDocs();
+  const v = newInvKoji(cur); invs.push(v); saveInvs(); retI = cur.id; openInv(v.id);
+  toast(v.bunkatsu ? '2回目からの請求書なので「分けて請求する」にしました。今回の額を入れてください' : '見積の明細で請求書を作りました。分けて請求するときはチェックを入れてください');
+});
+
+/* ---------- 入力画面 ---------- */
+function openInv(id) {
+  curI = invs.find(v => v.id === id); if (!curI) return;
+  fillI(); showView('editI'); updTitleI();
+}
+function leaveI() {
+  clearTimeout(tSaveI); saveInvs(); curI = null;
+  const d = retI && docs.find(x => x.id === retI); retI = null;
+  if (d) openDoc(d.id); else { renderListI(); showView('homeI'); }
+}
+$('#bBackI').onclick = leaveI;
+function updTitleI() { $('#hTitle').textContent = curI ? `請求書 ${curI.no}　${curI.toName}` : '請求書'; }
+function fillI() {
+  const v = curI, K = v.type === 'koji';
+  for (const el of $$('#editI [data-iv]')) { const k = el.dataset.iv; if (el.type === 'checkbox') el.checked = !!v[k]; else el.value = v[k] ?? ''; }
+  $$('#editI .iK').forEach(el => el.hidden = !K);
+  $$('#editI .iM').forEach(el => el.hidden = K);
+  $('#iHead').textContent = K ? '請求書の基本（工事ごと）' : '請求書の基本（元請けの月まとめ）';
+  $('#iNo').textContent = v.no;
+  const d = K && docs.find(x => x.id === v.docId);
+  $('#iFrom').textContent = K ? (d ? `（見積 ${mitsuNo(d)} から）` : '（元の見積は削除されています）') : '';
+  $('#bRefillI').hidden = K ? !d : false;
+  $('#bRefillI').textContent = K ? '見積から入れ直す' : 'まだ請求していない受注の工事を足す';
+  $('#iRowsHint').textContent = K ? '（金額は税抜）' : '（1行＝1つの工事。金額は税抜）';
+  $('#iBankMsg').innerHTML = set.bank ? '' : '<span style="color:var(--err)">振込先がまだ入っていません。右上の「設定」の「振込先」に入れてください。</span>';
+  updSplitI(); updSentI(); renderRowsI(); updTotalsI();
+}
+function updSplitI() {
+  const v = curI, on = v.type === 'koji' && !!v.bunkatsu;
+  $('#iSplit').hidden = !on; $('#iRowsCard').hidden = on;
+  if (!on) return;
+  const s = splitInfo(v);
+  $('#iKeiyaku').textContent = s.keiyaku == null ? '（見積がありません）' : yen(s.keiyaku);
+  $('#iPrevAmt').textContent = yen(s.prev) + `（${s.kai - 1}回）`;
+  $('#iZan').innerHTML = s.zan == null ? '' : s.zan < 0 ? `<span style="color:var(--err)">${yen(s.zan)}（契約金額をこえています）</span>` : yen(s.zan);
+}
+function updSentI() {
+  const v = curI, ds = t => t ? dateShort(new Date(t).toISOString().slice(0, 10)) : '';
+  $('#iSent').checked = !!v.sentAt; $('#iSentAt').textContent = ds(v.sentAt);
+  $('#iPaid').checked = !!v.paidAt; $('#iPaidAt').textContent = ds(v.paidAt);
+}
+function renderRowsI() {
+  $('#iRows').innerHTML = curI.rows.map((r, i) => r.t === 'head'
+    ? `<tr data-i="${i}" class="head"><td class="no c-no"></td><td class="c-name" colspan="5"><input data-f="name" value="${escA(r.name)}" placeholder="見出し" style="font-weight:bold"></td><td class="ops c-ops"><button class="sm" data-idel title="この行を消す">✕</button></td></tr>`
+    : oRowHtml(r, i, curI.rows.slice(0, i + 1).filter(x => x.t !== 'head').length).replace('data-odel', 'data-idel')).join('') ||
+    '<tr><td colspan="7" class="hint">行がありません。「＋ 行を追加」で足してください。</td></tr>';
+  requestAnimationFrame(() => $$('#iRows textarea.spec').forEach(autoSize));
+}
+function updTotalsI() {
+  const c = calc(invDoc(curI));
+  $('#iSubLbl').textContent = `小計（税抜・${c.rate}%対象）`; $('#iSub').textContent = yen(c.sub);
+  $('#iTaxLbl').textContent = `消費税（${c.rate}%）`; $('#iTax').textContent = yen(c.tax); $('#iTot').textContent = '¥' + yen(c.total);
+}
+$('#editI').addEventListener('input', e => {
+  const el = e.target; if (!curI) return;
+  if (el.dataset.iv) {
+    const k = el.dataset.iv; curI[k] = el.type === 'checkbox' ? el.checked : el.value;
+    if (k === 'toName') updTitleI();
+    if (k === 'bunkatsu' || k === 'konkai') { updSplitI(); updTotalsI(); }
+    if (k === 'month' && curI.type === 'month' && /分 工事代金$/.test(curI.kenmei)) { curI.kenmei = `${monthJa(curI.month)}分 工事代金`; $('[data-iv="kenmei"]').value = curI.kenmei; }
+    touchI(); return;
+  }
+  const tr = el.closest('#iRows tr[data-i]'); if (!tr || !el.dataset.f) return;
+  const r = curI.rows[+tr.dataset.i]; r[el.dataset.f] = el.value;
+  if (el.tagName === 'TEXTAREA') autoSize(el);
+  if (el.dataset.f === 'qty' || el.dataset.f === 'price') { const a = amtOf(r); tr.querySelector('.amt').textContent = a == null ? '' : yen(a); updTotalsI(); }
+  touchI();
+});
+$('#iRows').addEventListener('click', e => {
+  const b = e.target.closest('[data-idel]'); if (!b) return;
+  const i = +b.closest('tr').dataset.i, r = curI.rows[i];
+  if ((r.name || r.price) && !confirm('この行を消しますか？')) return;
+  curI.rows.splice(i, 1); renderRowsI(); updTotalsI(); touchI();
+});
+$('#bAddI').onclick = () => { curI.rows.push({ t: 'item', name: '', spec: '', qty: '1', unit: '式', price: '' }); renderRowsI(); touchI(); const ins = $$('#iRows [data-f="name"]'); if (ins.length) ins[ins.length - 1].focus(); };
+$('#bRefillI').onclick = () => {
+  const v = curI;
+  if (v.type === 'month') {
+    const have = new Set(v.rows.map(r => r.docId).filter(Boolean));
+    const add = monthRowsFrom(v.toName, v.id).filter(r => !have.has(r.docId));
+    if (!add.length) return toast(`「${v.toName}」で、まだ請求していない受注の工事はありません`, true);
+    v.rows.push(...add); renderRowsI(); updTotalsI(); touchI(); toast(`${add.length}件の工事を足しました`); return;
+  }
+  const d = docs.find(x => x.id === v.docId); if (!d) return;
+  if (!confirm('明細を、いまの見積の明細で入れ直します。手で直した明細は消えます。よろしいですか？')) return;
+  v.rows = invRowsFrom(d); renderRowsI(); updTotalsI(); touchI(); toast('見積から入れ直しました');
+};
+$('#iSent').onchange = e => { curI.sentAt = e.target.checked ? Date.now() : 0; updSentI(); touchI(); };
+$('#iPaid').onchange = e => { curI.paidAt = e.target.checked ? Date.now() : 0; updSentI(); touchI(); };
+$('#bDelI').onclick = () => {
+  if (!confirm(`請求書 ${curI.no}（${curI.toName}）を削除します。\n元に戻せません。よろしいですか？`)) return;
+  addTomb('inv', curI.id); invs = invs.filter(v => v !== curI); saveInvs(); toast('削除しました');
+  curI = null; const d = retI && docs.find(x => x.id === retI); retI = null;
+  if (d) openDoc(d.id); else { renderListI(); showView('homeI'); }
+};
+
+/* ---------- 書類の形 ---------- */
+function invMeta(v) {
+  let info;
+  if (v.type === 'month') info = [['件名', v.kenmei], ['対象', `${monthJa(v.month)}分　${v.rows.filter(r => r.t === 'item' && amtOf(r) != null).length}件`], ['お支払条件', v.shiharai]];
+  else if (v.bunkatsu) {
+    const s = splitInfo(v), y = n => n == null ? '' : `¥${yen(n)}（税抜）`;
+    info = [['件名', v.kenmei], ['工事場所', v.basho], ['契約金額', y(s.keiyaku)], ['既請求額', y(s.prev)], ['請求後残額', y(s.zan)], ['お支払条件', v.shiharai]];
+  } else info = [['件名', v.kenmei], ['工事場所', v.basho], ['案件No.', v.ankenNo], ['お支払条件', v.shiharai]];
+  return {
+    title: '御請求書', en: 'INVOICE', nos: [['請求No.', v.no], ['請求日', dateJa(v.date)]],
+    to: v.toName || '', honor: v.honor || '御中', lead: '下記の通りご請求申し上げます。', info, amtLbl: 'ご請求金額',
+    issuer: 'self', tanto: set.myName || set.tanto, seals: [['検印', set.sealKen], ['担当印', set.sealTan]],
+    short: `請求No. ${v.no}　${v.toName || ''} ${v.honor || ''}`, xlTitle: '御　請　求　書', sheet: '請求書', noteTitle: 'お振込先・備考',
+  };
+}
+const fileBaseI = v => [v.ankenNo || v.month.replace('-', '') || '番号なし', '請求書', safe(v.toName).slice(0, 20), safe(v.kenmei).slice(0, 24)].filter(Boolean).join('_');
+function readyI() {
+  const v = curI;
+  if (!v.toName.trim()) { toast('宛先を入れてください', true); $('[data-iv="toName"]').focus(); return false; }
+  if (!set.bank) { toast('振込先が入っていません。右上の「設定」で「振込先」を入れてください', true); return false; }
+  if (v.type === 'koji' && v.bunkatsu) {
+    if (!(num(v.konkai) > 0)) { toast('今回の請求額を入れてください', true); $('[data-iv="konkai"]').focus(); return false; }
+    const s = splitInfo(v);
+    if (s.zan != null && s.zan < 0 && !confirm('今回の額を入れると、契約金額（見積）をこえます。このまま作りますか？')) return false;
+  } else if (!v.rows.some(r => amtOf(r) != null)) { toast('明細に金額が入っていません', true); return false; }
+  clearTimeout(tSaveI); saveInvs(); return true;
+}
+const invCanvases = (v, dpi) => renderAll(invDoc(v), dpi, invMeta(v));
+async function makeFilesI(v, kinds) {
+  const out = [];
+  if (kinds.includes('pdf')) out.push(new File([await buildPdf(invCanvases(v, 200), `御請求書 ${v.no}`)], fileBaseI(v) + '.pdf', { type: 'application/pdf' }));
+  if (kinds.includes('xlsx')) out.push(new File([buildXlsx(invDoc(v), invMeta(v))], fileBaseI(v) + '.xlsx', { type: XLSX_MIME }));
+  return out;
+}
+$('#bPdfI').onclick = () => runA(async () => { if (!readyI()) return; const f = await makeFilesI(curI, ['pdf']); window.__lastI = f; deliver(f, 'PDF'); });
+$('#bXlsxI').onclick = () => runA(async () => { if (!readyI()) return; const f = await makeFilesI(curI, ['xlsx']); window.__lastI = f; deliver(f, 'Excel'); });
+$('#bPrevI').onclick = () => runA(async () => {
+  const urls = invCanvases(curI, 110).map(cv => cv.toDataURL('image/png'));
+  $('#mbox').innerHTML = `<div class="toolbar"><h2 style="margin:0">仕上がり（請求書 ${urls.length}ページ）</h2><div class="sp"></div><button class="pri" id="pvPdfI">PDFを作る</button><button id="pvCloseI">閉じる</button></div>` +
+    `<div class="pages">${urls.map(u => `<img src="${u}" alt="請求書のページ">`).join('')}</div>`;
+  $('#modal').hidden = false;
+  $('#pvCloseI').onclick = closeModal; $('#pvPdfI').onclick = () => { closeModal(); $('#bPdfI').click(); };
+});
+function mailTextI(v) {
+  const c = calc(invDoc(v));
+  const subject = `【請求書】${v.no} ${v.kenmei || ''}`.trim();
+  const L = [`${v.toName} ${v.honor || '御中'}`, '', 'いつもお世話になっております。', `${set.company}${set.myName ? 'の' + set.myName : ''}です。`, '',
+    '下記の通り、請求書をお送りします。', '', `請求No.：${v.no}`, `件名：${v.kenmei}`, `ご請求金額：¥${yen(c.total)}（消費税込）`, v.shiharai ? `お支払条件：${v.shiharai}` : '', '',
+    'ご確認のほど、よろしくお願いいたします。'];
+  return { subject, body: L.filter((s, i) => s !== '' || L[i - 1] !== '').join('\n') };
+}
+$('#bSendI').onclick = () => runA(async () => {
+  if (!readyI()) return;
+  const v = curI, files = await makeFilesI(v, ['pdf']), { subject, body } = mailTextI(v);
+  const to = (v.mail || '').trim();
+  $('#mbox').innerHTML = `<h2>${escA(v.toName)} へ送る</h2>` +
+    `<div class="setform" style="margin-bottom:10px"><label>宛先</label><div>${to ? escA(to) : '<span class="hint">請求書の「メール」の欄に入れておくと、ここに出ます</span>'}</div>` +
+    `<label>件名</label><div>${escA(subject)}</div><label>添付</label><div class="hint">${files.map(f => escA(f.name)).join('<br>')}</div>` +
+    `<label>本文</label><textarea id="sBodyI" rows="9" style="width:100%">${escA(body)}</textarea></div>` +
+    (IS_MOBILE ? '<button class="pri" id="sGoI" style="width:100%;padding:12px">📤 メールで送る</button><p class="hint">メールの画面が開いたら、宛先を確かめて送ってください。</p>'
+      : '<button class="pri" id="sGoI" style="width:100%;padding:12px">PDFを作って Gmail を開く</button><p class="hint">ダウンロードフォルダにPDFができます。開いたGmailの画面に、そのPDFをドラッグして添付してから送ってください。</p>') +
+    '<div class="toolbar" style="margin:8px 0 0"><div class="sp"></div><button id="sCloseI">閉じる</button></div>';
+  $('#modal').hidden = false;
+  $('#sCloseI').onclick = closeModal;
+  const done = () => { v.sentAt = v.sentAt || Date.now(); v.updatedAt = Date.now(); saveInvs(); if (curI === v) updSentI(); };
+  $('#sGoI').onclick = async () => {
+    const text = $('#sBodyI').value;
+    if (IS_MOBILE) {
+      const data = { files, title: subject, text };
+      if (navigator.canShare && navigator.canShare(data)) {
+        try { await navigator.share(data); done(); closeModal(); toast('送りました'); } catch (e) { if (e.name !== 'AbortError') toast('送れませんでした：' + e.message, true); }
+      } else { files.forEach(f => download(f, f.name)); done(); toast('この携帯では直接送れないので保存しました'); }
+    } else {
+      files.forEach(f => download(f, f.name));
+      window.open('https://mail.google.com/mail/?view=cm&fs=1&' + new URLSearchParams({ to, su: subject, body: text }), '_blank');
+      done(); closeModal();
+    }
+  };
+});
+
 /* ================= 同期（自分のGoogleスプレッドシートに預ける） =================
    ・見積と半紙を、設定の「同期のURL」（Googleの同期プログラム）に送ったり受け取ったりする
    ・同じ見積が両方で直されていたら、あとで直した方が残る
@@ -2345,12 +2762,13 @@ async function syncNow(manual) {
   if (!set.syncUrl) { if (manual) toast('設定で「同期のURL」を入れてください', true); return; }
   if (syncing) { syncAgain = true; return; }
   syncing = true; syncAgain = false; clearTimeout(tSync); showSync('busy');
-  clearTimeout(tSave); clearTimeout(tSaveA); clearTimeout(tSaveO); if (cur) saveDocs(true); if (curA) saveAnkens(true); if (curO) saveOrders(true);
+  clearTimeout(tSave); clearTimeout(tSaveA); clearTimeout(tSaveO); clearTimeout(tSaveI); if (cur) saveDocs(true); if (curA) saveAnkens(true); if (curO) saveOrders(true); if (curI) saveInvs(true);
   const start = Date.now(), pushed = syncSt.pushed || 0;
   const items = [
     ...docs.filter(d => (d.updatedAt || 0) > pushed).map(d => ({ kind: 'doc', id: d.id, updatedAt: d.updatedAt || 0, data: d })),
     ...ankens.filter(a => (a.updatedAt || 0) > pushed && !isEmptyA(a)).map(a => ({ kind: 'anken', id: a.id, updatedAt: a.updatedAt || 0, data: Object.assign({}, a, { files: [] }) })),
     ...orders.filter(o => (o.updatedAt || 0) > pushed).map(o => ({ kind: 'order', id: o.id, updatedAt: o.updatedAt || 0, data: o })),
+    ...invs.filter(v => (v.updatedAt || 0) > pushed).map(v => ({ kind: 'inv', id: v.id, updatedAt: v.updatedAt || 0, data: v })),
     ...tombs.filter(t => t.at > pushed).map(t => ({ kind: t.kind, id: t.id, updatedAt: t.at, deleted: true }))];
   try {
     const r = await fetch(set.syncUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'sync', since: syncSt.since || 0, items }) });
@@ -2371,8 +2789,18 @@ async function syncNow(manual) {
 }
 /* 受け取った分を入れる。開いている見積・半紙が変わったら画面も直す */
 function applyRemote(items) {
-  let n = 0, chD = false, chA = false, chO = false;
+  let n = 0, chD = false, chA = false, chO = false, chI = false;
   for (const it of items) {
+    if (it.kind === 'inv') {
+      const i = invs.findIndex(x => x.id === it.id), loc = invs[i];
+      if (loc && (loc.updatedAt || 0) >= it.updatedAt) continue;
+      if (!loc && (it.deleted || tombs.some(t => t.id === it.id))) continue;
+      n++; chI = true;
+      if (it.deleted) { invs.splice(i, 1); if (curI === loc) { toast('この請求書は、ほかの端末で削除されました', true); curI = null; renderListI(); showView('homeI'); } continue; }
+      if (!it.data) continue;
+      if (loc) { for (const k of Object.keys(loc)) delete loc[k]; Object.assign(loc, it.data); if (loc === curI) { fillI(); updTitleI(); } } else invs.push(it.data);
+      continue;
+    }
     if (it.kind === 'order') {
       const i = orders.findIndex(x => x.id === it.id), loc = orders[i];
       if (loc && (loc.updatedAt || 0) >= it.updatedAt) continue;
@@ -2403,6 +2831,7 @@ function applyRemote(items) {
   if (chD) saveDocs(true);
   if (chA) saveAnkens(true);
   if (chO) { saveOrders(true); if (view === 'edit' && cur) updTotals(); }
+  if (chI) { saveInvs(true); if (view === 'edit' && cur) updTotals(); if (view === 'homeI') renderListI(); }
   if (chD || chA) { refreshLists(); if (view === 'home') renderList(); if (view === 'homeA') renderListA(); if (view === 'editA' && curA) { renderVendors(); updUkeoi(); renderDocsA(); } }
   return n;
 }
@@ -2411,7 +2840,7 @@ setInterval(() => { if (document.visibilityState === 'visible' && set.syncUrl &&
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && set.syncUrl) syncNow(); });
 
 /* ================= 起動 ================= */
-const saveAll = () => { clearTimeout(tSave); clearTimeout(tSaveA); clearTimeout(tSaveO); if (cur) saveDocs(); if (curA) saveAnkens(); if (curO) saveOrders(); };
+const saveAll = () => { clearTimeout(tSave); clearTimeout(tSaveA); clearTimeout(tSaveO); clearTimeout(tSaveI); if (cur) saveDocs(); if (curA) saveAnkens(); if (curO) saveOrders(); if (curI) saveInvs(); };
 window.addEventListener('beforeunload', saveAll);
 window.__app = { paginate, renderAll, buildXlsx, buildPdf, calc, checkAnken, buildHanshi, buildHanshiXlsx, hanshiCanvas, makeFilesA, mergeAnkens,
   get docs() { return docs; }, get cur() { return cur; }, get ankens() { return ankens; }, get curA() { return curA; } };
