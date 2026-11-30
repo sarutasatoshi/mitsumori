@@ -393,6 +393,68 @@ textarea{width:100%;min-height:70px;resize:vertical}
   </div>
 </main>
 
+<main id="editO" hidden>
+  <div class="toolbar">
+    <button id="bBackO">← 見積へ戻る</button>
+    <div class="sp"></div>
+    <button id="bPrevO">仕上がりを見る</button>
+    <button class="pri" id="bPdfO">PDFを作る</button>
+    <button class="pri" id="bXlsxO">Excelを作る</button>
+    <button class="pri" id="bSendO">📤 メールで送る</button>
+    <button class="danger" id="bDelO">削除</button>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h2>注文書の基本 <span class="hint">（PDFには注文書と注文請書の2枚が入ります）</span></h2>
+      <div class="form">
+        <label>注文No.</label><div><b id="oNo"></b> <span class="hint" id="oFrom"></span></div>
+        <label>注文日</label><input type="date" data-o="date">
+        <label>宛先（外注先）</label><div class="row wide"><input data-o="vendor" list="dl-vendor"><span style="flex:none">御中</span></div>
+        <label>メール</label><input class="wide" data-o="mail" type="email" inputmode="email" placeholder="外注先のメールアドレス（送るときに使います）">
+        <label>工事名</label><input class="wide" data-o="kenmei">
+        <label>工事場所</label><input class="wide" data-o="basho">
+        <label>工期</label><input class="wide" data-o="kouki" placeholder="例 2026年12月10日〜12月12日">
+        <label>支払条件</label>
+        <div class="wide" id="oPay"></div>
+        <label>材料</label>
+        <label class="wide" style="text-align:left;color:inherit"><input type="checkbox" data-o="labor"> 材料は当社から支給（業者さんは手間だけ）</label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>金額</h2>
+      <table class="sum">
+        <tr><td>小計（税抜）</td><td class="num" id="oSub"></td></tr>
+        <tr><td id="oTaxLbl">消費税</td><td class="num" id="oTax"></td></tr>
+        <tr class="big"><td>注文金額（税込）</td><td class="num" id="oTot"></td></tr>
+      </table>
+      <div class="inner">
+        <b>やりとり</b>
+        <div style="display:grid;gap:6px;margin-top:6px">
+          <label style="color:inherit"><input type="checkbox" id="oSent"> 外注先に送った <span class="hint" id="oSentAt"></span></label>
+          <label style="color:inherit"><input type="checkbox" id="oUke"> 注文請書をもらった <span class="hint" id="oUkeAt"></span></label>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>明細 <span class="hint">（金額は税抜）</span></h2>
+    <div class="rowsWrap">
+      <table class="rows ordRows">
+        <thead><tr><th style="width:40px">No</th><th style="min-width:380px">品名 ／ 仕様・内訳</th><th style="width:74px">数量</th><th style="width:66px">単位</th><th style="width:104px">単価</th><th class="num" style="width:110px">金額</th><th style="width:40px"></th></tr></thead>
+        <tbody id="oRows"></tbody>
+      </table>
+    </div>
+    <div class="addrow">
+      <button id="bAddO">＋ 行を追加</button>
+      <button id="bRefillO">見積から入れ直す</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>特記事項 <span class="hint">（注文書と注文請書の表の下に出ます）</span></h2>
+    <textarea data-o="note" rows="4" placeholder="例&#10;・作業後は清掃のうえ、完了報告をお願いします"></textarea>
+  </div>
+</main>
+
 <div id="modal" hidden><div class="mbox" id="mbox"></div></div>
 <div id="toast"></div>
 
@@ -500,8 +562,8 @@ function checkAnken(d) {
 let view = 'homeA';
 function showView(v) {
   view = v;
-  for (const id of ['home', 'edit', 'homeA', 'editA']) $('#' + id).hidden = v !== id;
-  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === v || (v === 'edit' && b.dataset.tab === 'home') || (v === 'editA' && b.dataset.tab === 'homeA')));
+  for (const id of ['home', 'edit', 'homeA', 'editA', 'editO']) $('#' + id).hidden = v !== id;
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === v || ((v === 'edit' || v === 'editO') && b.dataset.tab === 'home') || (v === 'editA' && b.dataset.tab === 'homeA')));
   if (v === 'home' || v === 'homeA') $('#hTitle').textContent = v === 'home' ? '見積の一覧' : '案件（半紙）の一覧';
   window.scrollTo(0, 0);
 }
@@ -688,8 +750,13 @@ function updTotals() {
   $('#sGai').textContent = yen(c.gai); $('#sOwn').textContent = yen(c.own); $('#sCost').textContent = yen(c.cost);
   $('#sRest').textContent = yen(c.rest) + (c.sub ? `（${Math.round(c.rest / c.sub * 1000) / 10}%）` : '');
   const esc = s => String(s).replace(/[&<]/g, ch => ch === '&' ? '&amp;' : '&lt;');
-  $('#sVendors').innerHTML = c.vend.size ? '<div class="hint">外注先ごと（あとで注文書になります）</div>' +
-    [...c.vend].map(([k, v]) => `<div style="display:flex;justify-content:space-between"><span>${esc(k)}${v.labor ? ' <span class="pill">材料支給あり</span>' : ''}</span><span class="num">${yen(v.amt)}</span></div>`).join('') : '';
+  $('#sVendors').innerHTML = c.vend.size ? '<div class="hint">外注先ごと（「注文書」を押すと、その外注先への注文書を作ります）</div>' +
+    [...c.vend].map(([k, v]) => {
+      const os = ordersOf(cur.id, k), o = os[0], ok = k !== '（外注先が未入力）';
+      const st = o ? (o.ukeAt ? '請書あり' : o.sentAt ? '送付済み' : '作成中') : '';
+      return `<div style="display:flex;gap:6px;align-items:center;margin:3px 0"><span style="flex:1">${esc(k)}${v.labor ? ' <span class="pill">材料支給あり</span>' : ''}</span><span class="num">${yen(v.amt)}</span>` +
+        (ok ? `<button class="sm${o ? '' : ' pri'}" data-order="${escA(k)}">${o ? '注文書（' + st + '）' : '注文書を作る'}</button>` : '') + '</div>';
+    }).join('') : '';
 }
 
 /* ボタン */
@@ -700,6 +767,11 @@ function leaveMitsu() {
   if (back) openAnken(back.id); else { updTitle(); renderList(); showView('home'); }
 }
 $('#bBack').onclick = leaveMitsu;
+$('#sVendors').addEventListener('click', e => {
+  const b = e.target.closest('[data-order]'); if (!b || !cur) return;
+  if (checkAnken(cur).lv === 'err') return toast('先に案件No.を正しく入れてください', true);
+  openOrderFor(cur, b.dataset.order);
+});
 $('#bDel').onclick = () => {
   if (!confirm(`見積 ${mitsuNo(cur)}（${cur.kenmei || '件名なし'}）を削除します。\n元に戻せません。よろしいですか？`)) return;
   addTomb('doc', cur.id); docs = docs.filter(d => d.id !== cur.id); saveDocs(); toast('削除しました'); leaveMitsu();
@@ -910,7 +982,19 @@ function drawNote(P, lines, y, title) {
   lines.forEach((s, i) => P.text(s, 19.5, y + 10.5 + i * NOTE_LH, { pt: PT.note, color: '#333', w: NOTE_W + 2 }));
   return y + h;
 }
-function renderPage(d, pg, pi, N, c, dpi = 200) {
+/* 書類ごとの違い（見積書・注文書・注文請書で同じ形を使い回す） */
+function mitsuMeta(d) {
+  const info = [['件名', d.kenmei]];
+  if (d.endClient) info.push(['客先', d.endClient + (/様$/.test(d.endClient) ? '' : '　様')]);
+  info.push(['工事場所', d.basho], ['納入期日', d.nouki], ['取引方法', d.torihiki], ['有効期限', d.yuko]);
+  return {
+    title: '御見積書', en: 'QUOTATION', nos: [['見積No.', mitsuNo(d)], ['見積日', dateJa(d.date)]],
+    to: d.toName || '', honor: d.honor || '', lead: '下記の通り御見積申し上げます。', info, amtLbl: '御見積金額',
+    issuer: 'self', tanto: d.tanto, seals: [['検印', set.sealKen], ['担当印', set.sealTan]],
+    short: `見積No. ${mitsuNo(d)}　${d.toName || ''} ${d.honor || ''}`, xlTitle: '御　見　積　書', sheet: '見積書',
+  };
+}
+function renderPage(d, pg, pi, N, c, dpi = 200, M = mitsuMeta(d)) {
   const K = dpi / 25.4;
   const cv = document.createElement('canvas'); cv.width = Math.round(210 * K); cv.height = Math.round(297 * K);
   const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
@@ -919,59 +1003,65 @@ function renderPage(d, pg, pi, N, c, dpi = 200) {
   P.fill(0, 0, 210, 3, NAVY);
   let tableY;
   if (pi === 0) {
-    P.text('御見積書', 15, 17, { pt: 22, b: true, color: NAVY, ls: 2.2 });
-    P.text('QUOTATION', 15.3, 25, { pt: 7.5, color: GRAY, ls: 1.2 });
-    // 右上：見積No・日付
-    [['見積No.', mitsuNo(d)], ['見積日', dateJa(d.date)]].forEach(([lb, v], i) => {
+    P.text(M.title, 15, 17, { pt: 22, b: true, color: NAVY, ls: 2.2 });
+    P.text(M.en, 15.3, 25, { pt: 7.5, color: GRAY, ls: 1.2 });
+    // 右上：番号・日付
+    M.nos.forEach(([lb, v], i) => {
       const y = 13 + i * 6.5;
       P.text(lb, 140, y, { pt: 7.5, color: GRAY });
       P.text(v, 195, y, { pt: 9, al: 'right', w: 40 });
       P.line(140, y + 3, 195, y + 3, 0.15, LINE);
     });
     // 宛先
-    P.text(`${d.toName || ''}`, 15, 39, { pt: 15, b: true, w: 80 });
-    const nw = Math.min(80, (() => { P.font(15, true); return g.measureText(d.toName || '').width / K; })());
-    P.text(d.honor || '', 15 + nw + 3, 39.6, { pt: 11, b: true });
+    P.text(M.to, 15, 39, { pt: 15, b: true, w: 80 });
+    const nw = Math.min(80, (() => { P.font(15, true); return g.measureText(M.to).width / K; })());
+    P.text(M.honor, 15 + nw + 3, 39.6, { pt: 11, b: true });
     P.line(15, 43.5, 112, 43.5, 0.5, NAVY);
-    P.text('下記の通り御見積申し上げます。', 15, 48.5, { pt: 8, color: GRAY });
-    const info = [['件名', d.kenmei]];
-    if (d.endClient) info.push(['客先', d.endClient + (/様$/.test(d.endClient) ? '' : '　様')]);
-    info.push(['工事場所', d.basho], ['納入期日', d.nouki], ['取引方法', d.torihiki], ['有効期限', d.yuko]);
+    P.text(M.lead, 15, 48.5, { pt: 8, color: GRAY });
     let y = 52;
-    for (const [lb, v] of info) {
+    for (const [lb, v] of M.info) {
       P.text(lb, 15, y + 3.2, { pt: 7.5, color: GRAY });
       P.text(v, 32, y + 3.2, { pt: 9, w: 79 });
       P.line(15, y + 6.2, 112, y + 6.2, 0.15, LINE);
       y += 6.2;
     }
-    // 自社
     const cx = 122;
-    P.text(set.company, cx, 48, { pt: 11, b: true, color: NAVY, w: 73 });
-    P.text(`${set.zip}　${set.addr}`, cx, 54, { pt: 7.8, color: '#333', w: 73 });
-    P.text(`TEL ${set.tel}　FAX ${set.fax}`, cx, 58.3, { pt: 7.8, color: '#333', w: 73 });
-    if (set.invoice) P.text(`登録番号 ${set.invoice}`, cx, 62.6, { pt: 7.8, color: '#333', w: 73 });
-    if (set.kyoka) P.text(set.kyoka, cx, 67, { pt: 6.6, color: GRAY, w: 73 });
-    if (set.gyoshu) P.text(set.gyoshu, cx, 70.6, { pt: 6.6, color: GRAY, w: 73 });
-    if (d.tanto) P.text(`担当　${d.tanto}`, cx, 76, { pt: 8, w: 35 });
-    // 検印・担当印
-    [['検印', set.sealKen], ['担当印', set.sealTan]].forEach(([lb, on], i) => {
-      const bx = 159 + i * 18;
+    if (M.issuer === 'self') {
+      // 自社
+      P.text(set.company, cx, 48, { pt: 11, b: true, color: NAVY, w: 73 });
+      P.text(`${set.zip}　${set.addr}`, cx, 54, { pt: 7.8, color: '#333', w: 73 });
+      P.text(`TEL ${set.tel}　FAX ${set.fax}`, cx, 58.3, { pt: 7.8, color: '#333', w: 73 });
+      if (set.invoice) P.text(`登録番号 ${set.invoice}`, cx, 62.6, { pt: 7.8, color: '#333', w: 73 });
+      if (set.kyoka) P.text(set.kyoka, cx, 67, { pt: 6.6, color: GRAY, w: 73 });
+      if (set.gyoshu) P.text(set.gyoshu, cx, 70.6, { pt: 6.6, color: GRAY, w: 73 });
+      if (M.tanto) P.text(`担当　${M.tanto}`, cx, 76, { pt: 8, w: 35 });
+    } else {
+      // 相手（受注者）に書いてもらう欄
+      P.text('（受注者）', cx, 46, { pt: 8, b: true, color: NAVY });
+      [['住所', 53], ['会社名', 61], ['代表者', 69]].forEach(([lb, yy]) => {
+        P.text(lb, cx, yy, { pt: 7.5, color: GRAY });
+        P.line(cx + 12, yy + 2.5, 195, yy + 2.5, 0.2, '#9aa3ae');
+      });
+    }
+    // 印の欄（右から並べる）
+    M.seals.forEach(([lb, on], i) => {
+      const bx = 195 - 18 * (M.seals.length - i);
       P.fill(bx, 80, 18, 4.5, LIGHT);
       P.rect(bx, 80, 18, 19, 0.15, '#b9c0ca');
       P.line(bx, 84.5, bx + 18, 84.5, 0.15, '#b9c0ca');
-      P.text(lb, bx + 9, 82.3, { pt: 6.8, al: 'center', color: GRAY });
+      P.text(lb, bx + 9, 82.3, { pt: 6.8, al: 'center', color: GRAY, w: 17 });
       if (on) P.seal(set.sealName, bx + 9, 91.8, 5.9);
     });
-    // 見積金額
+    // 金額
     P.fill(15, 92, 97, 14, NAVY);
-    P.text(d.taxIn ? '御見積金額' : '御見積金額', 19, 97, { pt: 9, b: true, color: '#fff' });
+    P.text(M.amtLbl, 19, 97, { pt: 9, b: true, color: '#fff' });
     P.text(d.taxIn ? '（消費税込）' : '（消費税別）', 19, 101.8, { pt: 7, color: '#c9d3e1' });
     P.text(`¥${yen(c.total)}－`, 108, 99, { pt: 17, b: true, al: 'right', color: '#fff', w: 62 });
     tableY = BODY1 - ROW_H;
   } else {
-    P.text('御見積書', 15, 14, { pt: 13, b: true, color: NAVY, ls: 1 });
-    P.text('（つづき）', 38, 14.4, { pt: 8.5, color: GRAY });
-    P.text(`見積No. ${mitsuNo(d)}　${d.toName || ''} ${d.honor || ''}`, 195, 14.4, { pt: 8.5, al: 'right', color: '#333', w: 120 });
+    P.text(M.title, 15, 14, { pt: 13, b: true, color: NAVY, ls: 1 });
+    P.text('（つづき）', 15 + M.title.length * 5.8, 14.4, { pt: 8.5, color: GRAY });
+    P.text(M.short, 195, 14.4, { pt: 8.5, al: 'right', color: '#333', w: 120 });
     P.line(15, 19, 195, 19, 0.2, LINE);
     tableY = BODYN - ROW_H;
   }
@@ -987,7 +1077,7 @@ function renderPage(d, pg, pi, N, c, dpi = 200) {
   P.text(N > 1 ? `${pi + 1} / ${N}` : '', 195, 290.5, { pt: 7.5, al: 'right', color: GRAY });
   return cv;
 }
-function renderAll(d, dpi) { const { pages, c } = paginate(d); return pages.map((pg, i) => renderPage(d, pg, i, pages.length, c, dpi)); }
+function renderAll(d, dpi, M) { const { pages, c } = paginate(d); return pages.map((pg, i) => renderPage(d, pg, i, pages.length, c, dpi, M || mitsuMeta(d))); }
 
 /* ================= PDF ================= */
 const enc = new TextEncoder();
@@ -1076,24 +1166,21 @@ function xlStyles() {
   };
 }
 const colName = c => { let s = ''; while (c > 0) { const m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = Math.floor((c - 1) / 26); } return s; };
-function buildXlsx(d) {
+function buildXlsx(d, M = mitsuMeta(d)) {
   const c = calc(d), S = xlStyles(), cells = new Map(), merges = [], heights = {};
   const put = (r, col, v, s, f) => cells.set(r * 100 + col, { r, col, v, s, f });
   const putM = (r, c1, c2, v, s, f) => { put(r, c1, v, s, f); for (let k = c1 + 1; k <= c2; k++) put(r, k, null, s); if (c2 > c1) merges.push(`${colName(c1)}${r}:${colName(c2)}${r}`); };
   // A:No B:品名・仕様 C:数量 D:単位 E:単価 F:金額
   const widths = [8.5, 58, 8, 6.5, 12, 14], LC = 6;
   heights[1] = 34;
-  putM(1, 1, LC, '御　見　積　書', S.s({ sz: 18, b: true, h: 'center' }));
-  put(2, 5, '見積No.', S.s({ sz: 9, h: 'right', gray: true })); put(2, 6, mitsuNo(d), S.s({ sz: 9, h: 'right' }));
-  put(3, 5, '見積日', S.s({ sz: 9, h: 'right', gray: true })); put(3, 6, dateJa(d.date), S.s({ sz: 9, h: 'right', shrink: true }));
+  putM(1, 1, LC, M.xlTitle, S.s({ sz: 18, b: true, h: 'center' }));
+  M.nos.forEach(([lb, v], i) => { put(2 + i, 5, lb, S.s({ sz: 9, h: 'right', gray: true })); put(2 + i, 6, v, S.s({ sz: 9, h: 'right', shrink: true })); });
   heights[4] = 26;
-  putM(4, 1, 2, `${d.toName || ''}　${d.honor || ''}`, S.s({ sz: 14, b: true, shrink: true, bd: { b: 'thin' } }));
-  putM(5, 1, 2, '下記の通り御見積申し上げます。', S.s({ sz: 9, gray: true }));
-  const info = [['件　名', d.kenmei]];
-  if (d.endClient) info.push(['客　先', d.endClient + (/様$/.test(d.endClient) ? '' : '　様')]);
-  info.push(['工事場所', d.basho], ['納入期日', d.nouki], ['取引方法', d.torihiki], ['有効期限', d.yuko]);
+  putM(4, 1, 2, `${M.to}　${M.honor}`, S.s({ sz: 14, b: true, shrink: true, bd: { b: 'thin' } }));
+  putM(5, 1, 2, M.lead, S.s({ sz: 9, gray: true }));
+  const info = M.info;
   const comp = [[set.company, { sz: 11, b: true }], [`${set.zip}　${set.addr}`, {}], [`TEL ${set.tel}　FAX ${set.fax}`, {}],
-    [set.invoice ? `登録番号 ${set.invoice}` : '', {}], [set.kyoka, { sz: 8 }], [set.gyoshu, { sz: 8 }], [d.tanto ? `担当 ${d.tanto}` : '', {}]];
+    [set.invoice ? `登録番号 ${set.invoice}` : '', {}], [set.kyoka, { sz: 8 }], [set.gyoshu, { sz: 8 }], [M.tanto ? `担当 ${M.tanto}` : '', {}]];
   let r = 6;
   for (let i = 0; i < Math.max(info.length, comp.length); i++, r++) {
     if (info[i]) { put(r, 1, info[i][0], S.s({ sz: 8, gray: true, bd: { b: 'hair' } })); put(r, 2, info[i][1] || '', S.s({ sz: 10, shrink: true, bd: { b: 'hair' } })); }
@@ -1101,7 +1188,7 @@ function buildXlsx(d) {
   }
   r++;
   heights[r] = 30;
-  put(r, 1, d.taxIn ? '御見積金額（税込）' : '御見積金額（税抜）', S.s({ sz: 10, b: true, wrap: true, bd: { l: 'medium', t: 'medium', b: 'medium' } }));
+  put(r, 1, M.amtLbl + (d.taxIn ? '（税込）' : '（税抜）'), S.s({ sz: 10, b: true, wrap: true, bd: { l: 'medium', t: 'medium', b: 'medium' } }));
   const amtRow = r;
   put(r, 2, null, S.s({ sz: 16, b: true, h: 'right', fmt: 'yen', bd: { r: 'medium', t: 'medium', b: 'medium' } }));
   r += 2;
@@ -1186,7 +1273,7 @@ function buildXlsx(d) {
     (merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '') +
     '<printOptions horizontalCentered="1"/><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' +
     '<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;C&amp;P / &amp;N</oddFooter></headerFooter></worksheet>';
-  const SN = '見積書';
+  const SN = M.sheet;
   const files = [
     { name: '[Content_Types].xml', data: HEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
       '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
@@ -1260,7 +1347,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal
 
 /* ================= 控え（バックアップ） ================= */
 $('#bBackup').onclick = () => {
-  const data = { app: 'mitsumori', ver: 1, savedAt: new Date().toISOString(), settings: set, docs, ankens };
+  const data = { app: 'mitsumori', ver: 1, savedAt: new Date().toISOString(), settings: set, docs, ankens, orders };
   const d = new Date();
   const name = `見積アプリ_控え_${IS_MOBILE ? '携帯_' : ''}${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}.json`;
   const file = new File([JSON.stringify(data, null, 1)], name, { type: 'application/json' });
@@ -1282,6 +1369,11 @@ $('#fRestore').onchange = async e => {
     if (i < 0) { docs.push(d); add++; } else if ((d.updatedAt || 0) > (docs[i].updatedAt || 0)) { docs[i] = d; upd++; }
   }
   const ra = mergeAnkens(data.ankens || []);
+  for (const o of data.orders || []) {
+    const i = orders.findIndex(x => x.id === o.id);
+    if (i < 0) orders.push(o); else if ((o.updatedAt || 0) > (orders[i].updatedAt || 0)) orders[i] = o;
+  }
+  saveOrders(true);
   if (data.settings && confirm('控えに入っている設定も読み込みますか？')) { set = Object.assign({}, DEFAULT_SET, data.settings); saveSet(); }
   saveDocs(); refreshLists(); renderList(); renderListA(); pushAll();
   toast(`読み込みました（見積：新しく${add}件・更新${upd}件／半紙：新しく${ra.add}件・更新${ra.upd}件）`);
@@ -1360,7 +1452,8 @@ function syncVendors(a) {
   const vend = m ? [...calc(m).vend].filter(([k]) => k !== '（外注先が未入力）') : [];
   for (const [name, v] of vend) {
     const o = old.find(r => r.src === 'mitsu' && r.name === name);
-    out.push(o ? Object.assign(o, { amt: v.amt }) : { id: uid(), src: 'mitsu', name, koshu: '', ordered: false, amt: v.amt, biko: v.labor ? '材料支給' : '' });
+    const sent = sentOrder(a.no, name);  // 注文書を送ったら「発注済」
+    out.push(o ? Object.assign(o, { amt: v.amt, ordered: o.ordered || sent }) : { id: uid(), src: 'mitsu', name, koshu: '', ordered: sent, amt: v.amt, biko: v.labor ? '材料支給' : '' });
   }
   for (const r of old) if (r.src !== 'mitsu' && r.src !== 'own') out.push(r);
   // 自社の原価の合計（見積の自社の行の原価）。用紙ではいちばん下の行に入る
@@ -1469,6 +1562,7 @@ $('#bNewA').onclick = () => { const a = newAnken(); ankens.push(a); saveAnkens()
 $$('#tabs button').forEach(b => b.onclick = () => {
   if (view === 'edit') { saveDocs(); cur = null; retAnken = null; refreshLists(); }
   if (view === 'editA') leaveA(true);
+  if (view === 'editO') { clearTimeout(tSaveO); saveOrders(); curO = null; }
   if (b.dataset.tab === 'home') { renderList(); showView('home'); } else { renderListA(); showView('homeA'); }
 });
 
@@ -2025,6 +2119,209 @@ $('#fImportA').onchange = async e => {
   toast(`取り込みました（新しく${r.add}件・更新${r.upd}件${bad ? `・読めなかったファイル${bad}件` : ''}）`, bad > 0);
 };
 
+/* =====================================================================
+   注文書（外注先ごと）＋ 注文請書
+   ・見積の外注の行から、外注先ごとに1つ作る（あとから手で直せる）
+   ・PDFは「注文書」と「注文請書（外注先が記名・押印して返すもの）」の2枚
+   ・支払条件は金額で決めるので、毎回えらぶ（はじめは空）
+   ===================================================================== */
+const LS_ORD = 'mitsumori.orders.v1';
+const PAY = { '40': '月末締め 翌々月10日払い', '25': '月末締め 翌月25日払い' };
+let orders = load(LS_ORD, []), curO = null, tSaveO = 0;
+function saveOrders(noSync) {
+  try { localStorage.setItem(LS_ORD, JSON.stringify(orders)); $('#saved').textContent = '保存しました ' + new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }); }
+  catch (e) { toast('保存できませんでした：' + e.message, true); }
+  if (!noSync) schedSync();
+}
+function touchO() { if (curO) curO.updatedAt = Date.now(); clearTimeout(tSaveO); $('#saved').textContent = '保存中…'; tSaveO = setTimeout(saveOrders, 400); }
+const ordersOf = (docId, vendor) => orders.filter(o => o.docId === docId && (vendor == null || o.vendor === vendor));
+const sentOrder = (no, vendor) => !!no && orders.some(o => o.ankenNo === no && o.vendor === vendor && o.sentAt);
+/* 見積の外注の行 → 注文書の行（外注金額が数量で割り切れれば単価にする。だめなら「1式」） */
+function orderRowsFrom(d, vendor) {
+  return d.rows.filter(r => r.t === 'item' && r.kubun === '外注' && (r.vendor || '').trim() === vendor).map(r => {
+    const g = num(r.gaiAmt), q = num(r.qty);
+    const per = g != null && q && Number.isInteger(g / q) ? g / q : null;
+    return per != null ? { t: 'item', name: r.name, spec: r.spec, qty: r.qty, unit: r.unit, price: String(per) }
+      : { t: 'item', name: r.name, spec: r.spec, qty: '1', unit: '式', price: g == null ? '' : String(g) };
+  });
+}
+function newOrder(d, vendor) {
+  const no = d.ankenNo || '番号なし';
+  const n = Math.max(0, ...orders.filter(o => o.ankenNo === d.ankenNo).map(o => +(String(o.no).split('-').pop()) || 0)) + 1;
+  const prev = [...orders].reverse().find(o => o.vendor === vendor && o.mail);
+  const labor = d.rows.some(r => r.t === 'item' && r.kubun === '外注' && (r.vendor || '').trim() === vendor && r.labor);
+  return {
+    id: uid(), docId: d.id, ankenNo: d.ankenNo, no: `${no}-${pad2(n)}`, date: todayISO(), vendor, mail: prev ? prev.mail : '',
+    kenmei: d.kenmei || '', basho: d.basho || '', kouki: '', pay: '', labor, note: '', taxIn: true,
+    rows: orderRowsFrom(d, vendor), sentAt: 0, ukeAt: 0, createdAt: Date.now(), updatedAt: Date.now(),
+  };
+}
+function openOrderFor(d, vendor) {
+  saveDocs();
+  let o = ordersOf(d.id, vendor)[0];
+  if (!o) { o = newOrder(d, vendor); orders.push(o); saveOrders(); toast(`${vendor} の注文書を作りました。支払条件をえらんでください`); }
+  openOrder(o.id);
+}
+function openOrder(id) {
+  curO = orders.find(o => o.id === id); if (!curO) return;
+  fillO(); showView('editO'); updTitleO();
+}
+function leaveO() {
+  clearTimeout(tSaveO); saveOrders();
+  const d = curO && docs.find(x => x.id === curO.docId); curO = null;
+  if (d) openDoc(d.id); else { renderList(); showView('home'); }
+}
+$('#bBackO').onclick = leaveO;
+function updTitleO() { $('#hTitle').textContent = curO ? `注文書 ${curO.no}　${curO.vendor}` : '注文書'; }
+const orderDoc = o => ({ rows: o.rows, taxIn: true, note: o.note || '' });
+function fillO() {
+  const o = curO;
+  for (const el of $$('#editO [data-o]')) { const k = el.dataset.o; if (el.type === 'checkbox') el.checked = !!o[k]; else el.value = o[k] ?? ''; }
+  $('#oNo').textContent = o.no;
+  const d = docs.find(x => x.id === o.docId);
+  $('#oFrom').textContent = d ? `（見積 ${mitsuNo(d)} から）` : '（元の見積は削除されています）';
+  $('#bRefillO').hidden = !d;
+  $('#oPay').innerHTML = Object.entries(PAY).map(([k, v]) => `<label style="color:inherit;display:block;text-align:left;margin:2px 0"><input type="radio" name="oPay" value="${k}"${o.pay === k ? ' checked' : ''}> ${v}（${k}日サイクル）</label>`).join('') +
+    (o.pay ? '' : '<div class="msg warn">金額に合わせて、どちらかをえらんでください</div>');
+  updSentO(); renderRowsO(); updTotalsO();
+}
+function updSentO() {
+  const o = curO, ds = t => t ? dateShort(new Date(t).toISOString().slice(0, 10)) : '';
+  $('#oSent').checked = !!o.sentAt; $('#oSentAt').textContent = ds(o.sentAt);
+  $('#oUke').checked = !!o.ukeAt; $('#oUkeAt').textContent = ds(o.ukeAt);
+}
+function oRowHtml(r, i, no) {
+  const a = amtOf(r);
+  return `<tr data-i="${i}"><td class="no c-no">${no}</td>` +
+    `<td class="c-name"><input data-f="name" value="${escA(r.name)}" placeholder="品名"><textarea class="spec" data-f="spec" rows="${Math.max(1, String(r.spec || '').split('\n').length)}" placeholder="仕様・内訳">${escA(r.spec || '')}</textarea></td>` +
+    `<td class="c-qty" data-l="数量"><input class="n" data-f="qty" inputmode="decimal" value="${escA(r.qty)}"></td>` +
+    `<td class="c-unit" data-l="単位"><input data-f="unit" list="dl-unit" value="${escA(r.unit)}"></td>` +
+    `<td class="c-price" data-l="単価"><input class="n" data-f="price" inputmode="decimal" value="${escA(r.price)}"></td>` +
+    `<td class="amt c-amt" data-l="金額">${a == null ? '' : yen(a)}</td>` +
+    `<td class="ops c-ops"><button class="sm" data-odel title="この行を消す">✕</button></td></tr>`;
+}
+function renderRowsO() {
+  $('#oRows').innerHTML = curO.rows.map((r, i) => oRowHtml(r, i, i + 1)).join('') || '<tr><td colspan="7" class="hint">行がありません。「＋ 行を追加」で足してください。</td></tr>';
+  requestAnimationFrame(() => $$('#oRows textarea.spec').forEach(autoSize));
+}
+function updTotalsO() {
+  const c = calc(orderDoc(curO));
+  $('#oSub').textContent = yen(c.sub); $('#oTaxLbl').textContent = `消費税（${c.rate}%）`; $('#oTax').textContent = yen(c.tax); $('#oTot').textContent = '¥' + yen(c.total);
+}
+$('#editO').addEventListener('input', e => {
+  const el = e.target; if (!curO) return;
+  if (el.dataset.o) { curO[el.dataset.o] = el.type === 'checkbox' ? el.checked : el.value; if (el.dataset.o === 'vendor') updTitleO(); touchO(); return; }
+  if (el.name === 'oPay') { curO.pay = el.value; touchO(); const w = $('#oPay .msg'); if (w) w.remove(); return; }
+  const tr = el.closest('#oRows tr[data-i]'); if (!tr || !el.dataset.f) return;
+  const r = curO.rows[+tr.dataset.i]; r[el.dataset.f] = el.value;
+  if (el.tagName === 'TEXTAREA') autoSize(el);
+  if (el.dataset.f === 'qty' || el.dataset.f === 'price') { const a = amtOf(r); tr.querySelector('.amt').textContent = a == null ? '' : yen(a); updTotalsO(); }
+  touchO();
+});
+$('#editO').addEventListener('change', e => { if (e.target.name === 'oPay' && curO) { curO.pay = e.target.value; touchO(); } });
+$('#oRows').addEventListener('click', e => {
+  const b = e.target.closest('[data-odel]'); if (!b) return;
+  const i = +b.closest('tr').dataset.i, r = curO.rows[i];
+  if ((r.name || r.price) && !confirm('この行を消しますか？')) return;
+  curO.rows.splice(i, 1); renderRowsO(); updTotalsO(); touchO();
+});
+$('#bAddO').onclick = () => { curO.rows.push({ t: 'item', name: '', spec: '', qty: '1', unit: '式', price: '' }); renderRowsO(); touchO(); const ins = $$('#oRows [data-f="name"]'); if (ins.length) ins[ins.length - 1].focus(); };
+$('#bRefillO').onclick = () => {
+  const d = docs.find(x => x.id === curO.docId); if (!d) return;
+  const rows = orderRowsFrom(d, curO.vendor);
+  if (!rows.length) return toast(`見積に「${curO.vendor}」の外注の行がありません（外注先の名前が変わっていませんか？）`, true);
+  if (!confirm('明細を、いまの見積の外注の行で入れ直します。手で直した明細は消えます。よろしいですか？')) return;
+  curO.rows = rows; renderRowsO(); updTotalsO(); touchO(); toast('見積から入れ直しました');
+};
+$('#oSent').onchange = e => { curO.sentAt = e.target.checked ? Date.now() : 0; updSentO(); touchO(); markOrdered(curO); };
+$('#oUke').onchange = e => { curO.ukeAt = e.target.checked ? Date.now() : 0; updSentO(); touchO(); };
+$('#bDelO').onclick = () => {
+  if (!confirm(`注文書 ${curO.no}（${curO.vendor}）を削除します。\n元に戻せません。よろしいですか？`)) return;
+  addTomb('order', curO.id); orders = orders.filter(o => o !== curO); saveOrders(); toast('削除しました');
+  const d = docs.find(x => x.id === curO.docId); curO = null; if (d) openDoc(d.id); else { renderList(); showView('home'); }
+};
+/* 半紙の協力業者欄の「発注済」にチェックを入れる */
+function markOrdered(o) {
+  const a = ankens.find(x => x.no === o.ankenNo); if (!a) return;
+  if (syncVendors(a)) { a.updatedAt = Date.now(); saveAnkens(); }
+}
+/* 書類の形 */
+function orderMeta(o, uke) {
+  const info = [['工事名', o.kenmei], ['工事場所', o.basho], ['工期', o.kouki], ['支払条件', PAY[o.pay] || '']];
+  if (o.labor) info.push(['材料', '当社支給（手間のみ）']);
+  return uke ? {
+    title: '注文請書', en: 'ACKNOWLEDGEMENT', nos: [['注文No.', o.no], ['注文日', dateJa(o.date)], ['請書日', '　　年　　月　　日']],
+    to: set.company, honor: '御中', lead: '下記の通りお請けいたします。', info, amtLbl: '請負金額',
+    issuer: 'other', seals: [['受注者印', false]], short: `注文No. ${o.no}　注文請書`, xlTitle: '注　文　請　書', sheet: '注文請書',
+  } : {
+    title: '注文書', en: 'PURCHASE ORDER', nos: [['注文No.', o.no], ['注文日', dateJa(o.date)]],
+    to: o.vendor || '', honor: '御中', lead: '下記の通り注文いたします。', info, amtLbl: '注文金額',
+    issuer: 'self', tanto: set.myName || set.tanto, seals: [['検印', set.sealKen], ['担当印', set.sealTan]],
+    short: `注文No. ${o.no}　${o.vendor || ''} 御中`, xlTitle: '注　文　書', sheet: '注文書',
+  };
+}
+const fileBaseO = (o, kind) => [o.ankenNo || '番号なし', kind, safe(o.vendor).slice(0, 20), safe(o.kenmei).slice(0, 24)].filter(Boolean).join('_');
+function readyO() {
+  const o = curO;
+  if (!o.vendor.trim()) { toast('宛先（外注先）を入れてください', true); $('[data-o="vendor"]').focus(); return false; }
+  if (!PAY[o.pay]) { toast('支払条件をえらんでください', true); $('#oPay').scrollIntoView({ block: 'center' }); return false; }
+  if (!o.rows.some(r => amtOf(r) != null)) { toast('明細に金額が入っていません', true); return false; }
+  clearTimeout(tSaveO); saveOrders(); return true;
+}
+const orderCanvases = (o, dpi) => [...renderAll(orderDoc(o), dpi, orderMeta(o, false)), ...renderAll(orderDoc(o), dpi, orderMeta(o, true))];
+async function makeFilesO(o, kinds) {
+  const out = [];
+  if (kinds.includes('pdf')) out.push(new File([await buildPdf(orderCanvases(o, 200), `注文書 ${o.no}`)], fileBaseO(o, '注文書') + '.pdf', { type: 'application/pdf' }));
+  if (kinds.includes('xlsx')) out.push(new File([buildXlsx(orderDoc(o), orderMeta(o, false))], fileBaseO(o, '注文書') + '.xlsx', { type: XLSX_MIME }));
+  return out;
+}
+$('#bPdfO').onclick = () => runA(async () => { if (!readyO()) return; const f = await makeFilesO(curO, ['pdf']); window.__lastO = f; deliver(f, 'PDF'); });
+$('#bXlsxO').onclick = () => runA(async () => { if (!readyO()) return; const f = await makeFilesO(curO, ['xlsx']); window.__lastO = f; deliver(f, 'Excel'); });
+$('#bPrevO').onclick = () => runA(async () => {
+  const urls = orderCanvases(curO, 110).map(cv => cv.toDataURL('image/png'));
+  $('#mbox').innerHTML = `<div class="toolbar"><h2 style="margin:0">仕上がり（注文書と注文請書 ${urls.length}ページ）</h2><div class="sp"></div><button class="pri" id="pvPdf">PDFを作る</button><button id="pvClose">閉じる</button></div>` +
+    `<div class="pages">${urls.map(u => `<img src="${u}" alt="注文書のページ">`).join('')}</div>`;
+  $('#modal').hidden = false;
+  $('#pvClose').onclick = closeModal; $('#pvPdf').onclick = () => { closeModal(); $('#bPdfO').click(); };
+});
+function mailTextO(o) {
+  const c = calc(orderDoc(o));
+  const subject = `【注文書】${o.no} ${o.kenmei || ''}`.trim();
+  const L = [`${o.vendor} 御中`, '', 'いつもお世話になっております。', `${set.company}${set.myName ? 'の' + set.myName : ''}です。`, '',
+    '下記の工事について、注文書をお送りします。', '添付の「注文請書」にご記名・ご押印のうえ、ご返送をお願いいたします。', '',
+    `注文No.：${o.no}`, `工事名：${o.kenmei}`, `工事場所：${o.basho}`, o.kouki ? `工期：${o.kouki}` : '', `注文金額：¥${yen(c.total)}（消費税込）`, `支払条件：${PAY[o.pay] || ''}`, '',
+    'よろしくお願いいたします。'];
+  return { subject, body: L.filter((s, i) => s !== '' || L[i - 1] !== '').join('\n') };
+}
+$('#bSendO').onclick = () => runA(async () => {
+  if (!readyO()) return;
+  const o = curO, files = await makeFilesO(o, ['pdf']), { subject, body } = mailTextO(o);
+  const to = (o.mail || '').trim();
+  $('#mbox').innerHTML = `<h2>${escA(o.vendor)} へ送る</h2>` +
+    `<div class="setform" style="margin-bottom:10px"><label>宛先</label><div>${to ? escA(to) : '<span class="hint">注文書の「メール」の欄に入れておくと、ここに出ます</span>'}</div>` +
+    `<label>件名</label><div>${escA(subject)}</div><label>添付</label><div class="hint">${files.map(f => escA(f.name)).join('<br>')}（注文書と注文請書）</div>` +
+    `<label>本文</label><textarea id="sBodyO" rows="9" style="width:100%">${escA(body)}</textarea></div>` +
+    (IS_MOBILE ? '<button class="pri" id="sGoO" style="width:100%;padding:12px">📤 メールで送る</button><p class="hint">メールの画面が開いたら、宛先を確かめて送ってください。</p>'
+      : '<button class="pri" id="sGoO" style="width:100%;padding:12px">PDFを作って Gmail を開く</button><p class="hint">ダウンロードフォルダにPDFができます。開いたGmailの画面に、そのPDFをドラッグして添付してから送ってください。</p>') +
+    '<div class="toolbar" style="margin:8px 0 0"><div class="sp"></div><button id="sCloseO">閉じる</button></div>';
+  $('#modal').hidden = false;
+  $('#sCloseO').onclick = closeModal;
+  const done = () => { o.sentAt = o.sentAt || Date.now(); o.updatedAt = Date.now(); saveOrders(); markOrdered(o); if (curO === o) updSentO(); };
+  $('#sGoO').onclick = async () => {
+    const text = $('#sBodyO').value;
+    if (IS_MOBILE) {
+      const data = { files, title: subject, text };
+      if (navigator.canShare && navigator.canShare(data)) {
+        try { await navigator.share(data); done(); closeModal(); toast('送りました'); } catch (e) { if (e.name !== 'AbortError') toast('送れませんでした：' + e.message, true); }
+      } else { files.forEach(f => download(f, f.name)); done(); toast('この携帯では直接送れないので保存しました'); }
+    } else {
+      files.forEach(f => download(f, f.name));
+      window.open('https://mail.google.com/mail/?view=cm&fs=1&' + new URLSearchParams({ to, su: subject, body: text }), '_blank');
+      done(); closeModal();
+    }
+  };
+});
+
 /* ================= 同期（自分のGoogleスプレッドシートに預ける） =================
    ・見積と半紙を、設定の「同期のURL」（Googleの同期プログラム）に送ったり受け取ったりする
    ・同じ見積が両方で直されていたら、あとで直した方が残る
@@ -2048,11 +2345,12 @@ async function syncNow(manual) {
   if (!set.syncUrl) { if (manual) toast('設定で「同期のURL」を入れてください', true); return; }
   if (syncing) { syncAgain = true; return; }
   syncing = true; syncAgain = false; clearTimeout(tSync); showSync('busy');
-  clearTimeout(tSave); clearTimeout(tSaveA); if (cur) saveDocs(true); if (curA) saveAnkens(true);
+  clearTimeout(tSave); clearTimeout(tSaveA); clearTimeout(tSaveO); if (cur) saveDocs(true); if (curA) saveAnkens(true); if (curO) saveOrders(true);
   const start = Date.now(), pushed = syncSt.pushed || 0;
   const items = [
     ...docs.filter(d => (d.updatedAt || 0) > pushed).map(d => ({ kind: 'doc', id: d.id, updatedAt: d.updatedAt || 0, data: d })),
     ...ankens.filter(a => (a.updatedAt || 0) > pushed && !isEmptyA(a)).map(a => ({ kind: 'anken', id: a.id, updatedAt: a.updatedAt || 0, data: Object.assign({}, a, { files: [] }) })),
+    ...orders.filter(o => (o.updatedAt || 0) > pushed).map(o => ({ kind: 'order', id: o.id, updatedAt: o.updatedAt || 0, data: o })),
     ...tombs.filter(t => t.at > pushed).map(t => ({ kind: t.kind, id: t.id, updatedAt: t.at, deleted: true }))];
   try {
     const r = await fetch(set.syncUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'sync', since: syncSt.since || 0, items }) });
@@ -2073,8 +2371,18 @@ async function syncNow(manual) {
 }
 /* 受け取った分を入れる。開いている見積・半紙が変わったら画面も直す */
 function applyRemote(items) {
-  let n = 0, chD = false, chA = false;
+  let n = 0, chD = false, chA = false, chO = false;
   for (const it of items) {
+    if (it.kind === 'order') {
+      const i = orders.findIndex(x => x.id === it.id), loc = orders[i];
+      if (loc && (loc.updatedAt || 0) >= it.updatedAt) continue;
+      if (!loc && (it.deleted || tombs.some(t => t.id === it.id))) continue;
+      n++; chO = true;
+      if (it.deleted) { orders.splice(i, 1); if (curO === loc) { toast('この注文書は、ほかの端末で削除されました', true); curO = null; renderList(); showView('home'); } continue; }
+      if (!it.data) continue;
+      if (loc) { for (const k of Object.keys(loc)) delete loc[k]; Object.assign(loc, it.data); if (loc === curO) { fillO(); updTitleO(); } } else orders.push(it.data);
+      continue;
+    }
     const isDoc = it.kind === 'doc'; if (!isDoc && it.kind !== 'anken') continue;
     const arr = isDoc ? docs : ankens, i = arr.findIndex(x => x.id === it.id), loc = arr[i];
     if (loc && (loc.updatedAt || 0) >= it.updatedAt) continue;
@@ -2094,6 +2402,7 @@ function applyRemote(items) {
   }
   if (chD) saveDocs(true);
   if (chA) saveAnkens(true);
+  if (chO) { saveOrders(true); if (view === 'edit' && cur) updTotals(); }
   if (chD || chA) { refreshLists(); if (view === 'home') renderList(); if (view === 'homeA') renderListA(); if (view === 'editA' && curA) { renderVendors(); updUkeoi(); renderDocsA(); } }
   return n;
 }
@@ -2102,7 +2411,7 @@ setInterval(() => { if (document.visibilityState === 'visible' && set.syncUrl &&
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && set.syncUrl) syncNow(); });
 
 /* ================= 起動 ================= */
-const saveAll = () => { clearTimeout(tSave); clearTimeout(tSaveA); if (cur) saveDocs(); if (curA) saveAnkens(); };
+const saveAll = () => { clearTimeout(tSave); clearTimeout(tSaveA); clearTimeout(tSaveO); if (cur) saveDocs(); if (curA) saveAnkens(); if (curO) saveOrders(); };
 window.addEventListener('beforeunload', saveAll);
 window.__app = { paginate, renderAll, buildXlsx, buildPdf, calc, checkAnken, buildHanshi, buildHanshiXlsx, hanshiCanvas, makeFilesA, mergeAnkens,
   get docs() { return docs; }, get cur() { return cur; }, get ankens() { return ankens; }, get curA() { return curA; } };
