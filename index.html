@@ -358,7 +358,9 @@ textarea{width:100%;min-height:70px;resize:vertical}
         <b>社内用（見積書には出ません）</b>
         <table class="sum">
           <tr><td>外注の合計</td><td class="num" id="sGai"></td></tr>
-          <tr><td>外注を引いた残り</td><td class="num" id="sRest"></td></tr>
+          <tr><td>自社の原価</td><td class="num" id="sOwn"></td></tr>
+          <tr><td>原価の合計</td><td class="num" id="sCost"></td></tr>
+          <tr><td><b>粗利</b>（見積 − 原価）</td><td class="num" id="sRest"></td></tr>
         </table>
         <div id="sVendors" style="margin-top:6px"></div>
       </div>
@@ -370,7 +372,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
       <table class="rows">
         <thead><tr>
           <th style="width:40px">No</th><th style="min-width:380px">品名 ／ 仕様・内訳（品名の下の欄に何行でも書けます）</th><th style="width:74px">数量</th><th style="width:66px">単位</th><th style="width:104px">単価</th><th class="num" style="width:110px">金額</th>
-          <th class="int" style="width:76px">区分</th><th class="int" style="min-width:140px">外注先</th><th class="int" style="width:104px">外注金額</th><th class="int" style="width:64px" title="業者さんは手間だけで、材料はこちらが出す">材料支給</th><th style="width:92px"></th>
+          <th class="int" style="width:76px">区分</th><th class="int" style="min-width:140px">外注先</th><th class="int" style="width:104px" title="自社の行は材料費・手間などの原価、外注の行は業者さんへ払う金額">原価</th><th class="int" style="width:64px" title="業者さんは手間だけで、材料はこちらが出す">材料支給</th><th style="width:92px"></th>
         </tr></thead>
         <tbody id="rowsBody"></tbody>
       </table>
@@ -434,11 +436,12 @@ const qtyStr = n => n == null ? '' : (Math.round(n * 100) / 100).toLocaleString(
 const trunc = x => Math.trunc(Math.round(x * 1000) / 1000);
 function amtOf(r) { const q = num(r.qty), p = num(r.price); return q != null && p != null ? trunc(q * p) : null; }
 function calc(d) {
-  let sub = 0, gai = 0; const vend = new Map();
+  let sub = 0, gai = 0, own = 0; const vend = new Map();
   for (const r of d.rows) {
     if (r.t !== 'item') continue;
     const a = amtOf(r); if (a != null) sub += a;
-    if (r.kubun === '外注') {
+    if (r.kubun !== '外注') own += num(r.gaiAmt) || 0;
+    else {
       const g = num(r.gaiAmt) || 0; gai += g;
       const k = (r.vendor || '').trim() || '（外注先が未入力）';
       const v = vend.get(k) || { amt: 0, labor: false, n: 0 }; v.amt += g; v.n++; v.labor = v.labor || !!r.labor; vend.set(k, v);
@@ -446,7 +449,7 @@ function calc(d) {
   }
   const rate = set.taxRate || 10;
   const tax = d.taxIn ? trunc(sub * rate / 100) : 0;
-  return { sub, tax, total: sub + tax, gai, rest: sub - gai, vend, rate };
+  return { sub, tax, total: sub + tax, gai, own, cost: gai + own, rest: sub - gai - own, vend, rate };
 }
 const pad2 = n => String(n).padStart(2, '0');
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
@@ -596,7 +599,7 @@ function rowHtml(r, i, no) {
     `<td class="amt c-amt" data-l="金額">${a == null ? '' : yen(a)}</td>` +
     `<td class="int c-kubun" data-l="区分（社内用）"><select data-f="kubun"><option${!gai ? ' selected' : ''}>自社</option><option${gai ? ' selected' : ''}>外注</option></select></td>` +
     `<td class="int c-vendor" data-l="外注先"><input data-f="vendor" list="dl-vendor" value="${escA(r.vendor)}"${gai ? '' : ' disabled'} placeholder="${gai ? '業者名' : ''}"></td>` +
-    `<td class="int c-gai" data-l="外注金額"><input class="n" data-f="gaiAmt" inputmode="decimal" value="${escA(r.gaiAmt)}"${gai ? '' : ' disabled'}></td>` +
+    `<td class="int c-gai" data-l="${gai ? '外注金額（原価）' : '自社の原価'}"><input class="n" data-f="gaiAmt" inputmode="decimal" value="${escA(r.gaiAmt)}" placeholder="${gai ? '' : '材料費・手間など'}"></td>` +
     `<td class="int c-labor" data-l="材料支給" style="text-align:center"><input type="checkbox" data-f="labor"${r.labor ? ' checked' : ''}${gai ? '' : ' disabled'} style="width:auto"></td>${ops}</tr>`;
 }
 function autoSize(ta) { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; }
@@ -677,7 +680,8 @@ function updTotals() {
   $('#sTaxLbl').textContent = `消費税（${c.rate}%）`; $('#sTax').textContent = yen(c.tax);
   $('#sTotLbl').textContent = cur.taxIn ? '見積金額（税込）' : '見積金額（税抜）';
   $('#sTot').textContent = '¥' + yen(c.total);
-  $('#sGai').textContent = yen(c.gai); $('#sRest').textContent = yen(c.rest);
+  $('#sGai').textContent = yen(c.gai); $('#sOwn').textContent = yen(c.own); $('#sCost').textContent = yen(c.cost);
+  $('#sRest').textContent = yen(c.rest) + (c.sub ? `（${Math.round(c.rest / c.sub * 1000) / 10}%）` : '');
   const esc = s => String(s).replace(/[&<]/g, ch => ch === '&' ? '&amp;' : '&lt;');
   $('#sVendors').innerHTML = c.vend.size ? '<div class="hint">外注先ごと（あとで注文書になります）</div>' +
     [...c.vend].map(([k, v]) => `<div style="display:flex;justify-content:space-between"><span>${esc(k)}${v.labor ? ' <span class="pill">材料支給あり</span>' : ''}</span><span class="num">${yen(v.amt)}</span></div>`).join('') : '';
@@ -1344,7 +1348,10 @@ function syncVendors(a) {
     const o = old.find(r => r.src === 'mitsu' && r.name === name);
     out.push(o ? Object.assign(o, { amt: v.amt }) : { id: uid(), src: 'mitsu', name, koshu: '', ordered: false, amt: v.amt, biko: v.labor ? '材料支給' : '' });
   }
-  for (const r of old) if (r.src !== 'mitsu') out.push(r);
+  for (const r of old) if (r.src !== 'mitsu' && r.src !== 'own') out.push(r);
+  // 自社の原価の合計（見積の自社の行の原価）。用紙ではいちばん下の行に入る
+  const own = m ? calc(m).own : 0;
+  if (own) { const o = old.find(r => r.src === 'own'); out.push(Object.assign(o || { id: uid(), src: 'own', koshu: '', ordered: false, biko: '' }, { name: '自社原価計', amt: own })); }
   const changed = JSON.stringify(out) !== JSON.stringify(old);
   a.vendors = out; return changed;
 }
@@ -1514,16 +1521,17 @@ function updUkeoi() {
 function renderVendors() {
   const V = curA.vendors;
   $('#vBody').innerHTML = V.map((r, i) => {
-    const m = r.src === 'mitsu';
-    return `<tr data-i="${i}">` +
-      (m ? `<td class="vn ro" data-l="協力業者名">${escA(r.name)} <span class="src">見積から</span></td>` : `<td class="vn" data-l="協力業者名"><input data-v="name" list="dl-vendor" value="${escA(r.name)}"></td>`) +
+    const own = r.src === 'own', m = r.src === 'mitsu' || own;
+    return `<tr data-i="${i}"${own ? ' style="background:#f4f6fa"' : ''}>` +
+      (m ? `<td class="vn ro" data-l="協力業者名">${own ? '<b>自社原価計</b>' : escA(r.name)} <span class="src">見積から</span></td>` : `<td class="vn" data-l="協力業者名"><input data-v="name" list="dl-vendor" value="${escA(r.name)}"></td>`) +
       `<td data-l="工種"><input data-v="koshu" value="${escA(r.koshu)}"></td>` +
-      `<td data-l="発注済" style="text-align:center"><input type="checkbox" data-v="ordered"${r.ordered ? ' checked' : ''} style="width:auto"></td>` +
+      `<td data-l="発注済" style="text-align:center">${own ? '' : `<input type="checkbox" data-v="ordered"${r.ordered ? ' checked' : ''} style="width:auto">`}</td>` +
       (m ? `<td class="ro num" data-l="発注金額（税抜）">${yen(r.amt || 0)}円</td>` : `<td data-l="発注金額（税抜）"><input data-v="amt" inputmode="numeric" class="n" value="${escA(r.amt ?? '')}" style="text-align:right"></td>`) +
       `<td class="vb" data-l="備考"><input data-v="biko" value="${escA(r.biko)}"></td>` +
       `<td>${m ? '' : '<button class="sm" data-vdel title="この行を消す">✕</button>'}</td></tr>`;
   }).join('') || `<tr><td colspan="6" class="hint">${curA.no ? 'この管理番号の見積に外注の行がありません。' : '管理番号を入れると、同じ番号の見積の外注先が入ります。'}</td></tr>`;
-  const c = $('#vCnt'); c.textContent = V.length > VEND_ROWS ? `用紙に入るのは${VEND_ROWS}社までです（いま${V.length}社）` : ''; c.className = 'cnt' + (V.length > VEND_ROWS ? ' over' : '');
+  const hasOwn = V.some(r => r.src === 'own'), lim = VEND_ROWS - (hasOwn ? 1 : 0), nv = V.length - (hasOwn ? 1 : 0);
+  const c = $('#vCnt'); c.textContent = nv > lim ? `用紙に入るのは${lim}社までです（いま${nv}社）${hasOwn ? '。いちばん下の行は自社原価計です' : ''}` : ''; c.className = 'cnt' + (nv > lim ? ' over' : '');
 }
 $('#vBody').addEventListener('input', e => {
   const el = e.target, f = el.dataset.v, tr = el.closest('tr[data-i]'); if (!f || !tr) return;
@@ -1712,16 +1720,18 @@ async function buildHanshi(a) {
   let ml = memoLines(a.memo);
   if (ml.length > MEMO_LINES) ml = [...ml.slice(0, MEMO_LINES - 1), ml.slice(MEMO_LINES - 1).join(' ')];
   for (let i = 0; i < MEMO_LINES; i++) put('G' + (15 + i), ml[i] || '', S);
-  const V = a.vendors.filter(r => r.name || r.koshu || r.amt || r.biko);
+  const own = a.vendors.find(r => r.src === 'own' && r.amt);
+  const V = a.vendors.filter(r => r.src !== 'own' && (r.name || r.koshu || r.amt || r.biko));
+  const lim = VEND_ROWS - (own ? 1 : 0);   // 自社原価計は用紙のいちばん下の行に入れる
   const checks = new Set();
   // 協力業者の欄は、元の用紙で行ごとに太字が混ざっているので、1行目の文字（太字なし）にそろえる
   const fontOf = ref => +(xfs[+(cellEl(ref).getAttribute('s') || 0)].getAttribute('fontId') || 0);
   const VF = { C: fontOf('C27'), I: fontOf('I27'), O: fontOf('O27'), S: fontOf('S27') };
   const on = list => (list || []).forEach(n => checks.add('Check Box ' + n));
   for (let i = 0; i < VEND_ROWS; i++) {
-    const r = V[i] || {}, row = 27 + i;
+    const r = (own && i === VEND_ROWS - 1 ? own : V[i]) || {}, row = 27 + i;
     let biko = r.biko || '';
-    if (i === VEND_ROWS - 1 && V.length > VEND_ROWS) biko = `ほか${V.length - VEND_ROWS}社あり　` + biko;
+    if (i === lim - 1 && V.length > lim) biko = `ほか${V.length - lim}社あり　` + biko;
     put('C' + row, r.name || '', { shrink: true, font: VF.C }); put('I' + row, r.koshu || '', { shrink: true, font: VF.I });
     put('O' + row, r.amt === '' || r.amt == null ? '' : num(r.amt), { fmt: 3, shrink: true, font: VF.O }); put('S' + row, biko, { shrink: true, font: VF.S });
     if (r.ordered) on([CB.ordered[i]]);
