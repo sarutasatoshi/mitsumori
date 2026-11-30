@@ -85,6 +85,8 @@ textarea{width:100%;min-height:70px;resize:vertical}
 @media print{body{display:none}}
 /* ===== 案件（半紙） ===== */
 [hidden]{display:none!important}
+#bSync{font-size:12px;padding:5px 10px;color:#1e7a3c}
+#bSync.syncErr{color:var(--err);border-color:#e8a0a0;background:#fff5f5}
 .tabs{display:flex;gap:4px}
 .tabs button{border-radius:18px;padding:5px 14px}
 .tabs button.on{background:var(--pri);border-color:var(--pri);color:#fff}
@@ -168,6 +170,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
   .setform label{text-align:left}
   #mbox .toolbar h2{width:100%}
   .tabs button{padding:5px 10px;font-size:13px}
+  #bSync{padding:5px 6px;font-size:11px}
   table.list.al td:nth-child(5){font-weight:normal;color:var(--sub);font-size:13px}
   table.list.al td:nth-child(6){display:block;grid-column:1 / 3;font-size:12px;color:var(--sub)}
   .fld,.fld.s,.fld.w{flex:1 1 100%}
@@ -188,6 +191,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
   <span id="saved"></span>
   <div class="sp"></div>
   <div class="tabs" id="tabs"><button data-tab="homeA">案件（半紙）</button><button data-tab="home">見積</button></div>
+  <button id="bSync" hidden></button>
   <button id="bSettings">設定</button>
 </header>
 
@@ -419,9 +423,10 @@ function load(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.p
 let docs = load(LS_DOCS, []);
 let set = Object.assign({}, DEFAULT_SET, load(LS_SET, {}));
 let cur = null;
-function saveDocs() {
+function saveDocs(noSync) {
   try { localStorage.setItem(LS_DOCS, JSON.stringify(docs)); $('#saved').textContent = '保存しました ' + new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }); }
   catch (e) { toast('保存できませんでした：' + e.message, true); }
+  if (!noSync) schedSync();
 }
 function saveSet() { try { localStorage.setItem(LS_SET, JSON.stringify(set)); } catch (e) { toast('設定を保存できませんでした', true); } }
 let tSave = 0;
@@ -697,7 +702,7 @@ function leaveMitsu() {
 $('#bBack').onclick = leaveMitsu;
 $('#bDel').onclick = () => {
   if (!confirm(`見積 ${mitsuNo(cur)}（${cur.kenmei || '件名なし'}）を削除します。\n元に戻せません。よろしいですか？`)) return;
-  docs = docs.filter(d => d.id !== cur.id); saveDocs(); toast('削除しました'); leaveMitsu();
+  addTomb('doc', cur.id); docs = docs.filter(d => d.id !== cur.id); saveDocs(); toast('削除しました'); leaveMitsu();
 };
 function copyDoc(sameAnken) {
   const d = JSON.parse(JSON.stringify(cur));
@@ -1278,7 +1283,7 @@ $('#fRestore').onchange = async e => {
   }
   const ra = mergeAnkens(data.ankens || []);
   if (data.settings && confirm('控えに入っている設定も読み込みますか？')) { set = Object.assign({}, DEFAULT_SET, data.settings); saveSet(); }
-  saveDocs(); refreshLists(); renderList(); renderListA();
+  saveDocs(); refreshLists(); renderList(); renderListA(); pushAll();
   toast(`読み込みました（見積：新しく${add}件・更新${upd}件／半紙：新しく${ra.add}件・更新${ra.upd}件）`);
 };
 
@@ -1291,13 +1296,21 @@ $('#bSettings').onclick = () => {
   $('#mbox').innerHTML = '<h2>設定</h2><div class="setform">' +
     F.map(([k, l]) => `<label>${l}</label><input data-s="${k}" value="${escA(set[k])}">`).join('') +
     `<label>日付の書き方</label><label style="text-align:left;color:inherit"><input type="checkbox" data-s="wareki"${set.wareki ? ' checked' : ''}> 和暦（令和◯年）で書く</label>` +
-    `<label>電子印鑑を押す欄</label><div style="display:flex;gap:16px"><label style="color:inherit"><input type="checkbox" data-s="sealKen"${set.sealKen ? ' checked' : ''}> 検印</label><label style="color:inherit"><input type="checkbox" data-s="sealTan"${set.sealTan ? ' checked' : ''}> 担当印</label></div></div>` +
+    `<label>電子印鑑を押す欄</label><div style="display:flex;gap:16px"><label style="color:inherit"><input type="checkbox" data-s="sealKen"${set.sealKen ? ' checked' : ''}> 検印</label><label style="color:inherit"><input type="checkbox" data-s="sealTan"${set.sealTan ? ' checked' : ''}> 担当印</label></div>` +
+    `<label>同期のURL</label><div><input data-s="syncUrl" value="${escA(set.syncUrl || '')}" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%">` +
+    `<div class="hint">携帯とパソコンで見積・半紙を自動でそろえるための、自分のGoogleの置き場所です。<b>人に教えないでください。</b>空にすると同期をやめます。</div>` +
+    (!IS_MOBILE && set.syncUrl ? '<button type="button" class="sm" id="sMailUrl" style="margin-top:4px">このURLを自分の携帯へメールする</button>' : '') + '</div></div>' +
     '<div class="toolbar" style="margin:14px 0 0"><div class="sp"></div><button id="sCancel">やめる</button><button class="pri" id="sOk">保存する</button></div>';
   $('#modal').hidden = false;
   $('#sCancel').onclick = closeModal;
+  if ($('#sMailUrl')) $('#sMailUrl').onclick = () => window.open('https://mail.google.com/mail/?view=cm&fs=1&' + new URLSearchParams({ su: '見積アプリ 同期のURL', body: '携帯の見積アプリの「設定」→「同期のURL」に、下の1行をコピーして貼り付けてください。\n\n' + set.syncUrl }), '_blank');
   $('#sOk').onclick = () => {
+    const u = $('[data-s="syncUrl"]').value.trim();
+    if (u && !SYNC_RE.test(u)) { toast('同期のURLの形が違います。「https://script.google.com/macros/s/」で始まり「/exec」で終わるURLを貼ってください', true); return; }
+    const oldUrl = set.syncUrl || '';
     for (const el of $$('[data-s]')) { const k = el.dataset.s; set[k] = el.type === 'checkbox' ? el.checked : (k === 'taxRate' ? (num(el.value) || 10) : el.value.trim()); }
     saveSet(); closeModal(); if (cur) updTotals(); toast('設定を保存しました');
+    if (set.syncUrl !== oldUrl) { syncSt = { since: 0, pushed: 0, at: 0 }; saveSync(); showSync(''); if (set.syncUrl) syncNow(true); }
   };
 };
 
@@ -1313,9 +1326,10 @@ const CHIP_OPTS = { kubun: KUBUN, tanto: [...STAFF, 'その他'], shiharai: SHIH
 const MEMO_LINES = 10, VEND_ROWS = 7;
 let ankens = load(LS_ANK, []);
 let curA = null, tSaveA = 0;
-function saveAnkens() {
+function saveAnkens(noSync) {
   try { localStorage.setItem(LS_ANK, JSON.stringify(ankens)); $('#saved').textContent = '保存しました ' + new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }); }
   catch (e) { toast('保存できませんでした：' + e.message, true); }
+  if (!noSync) schedSync();
 }
 function touchA() { if (curA) curA.updatedAt = Date.now(); clearTimeout(tSaveA); $('#saved').textContent = '保存中…'; tSaveA = setTimeout(saveAnkens, 400); }
 function newAnken() {
@@ -1596,7 +1610,7 @@ $('#bDelA').onclick = async () => {
   const a = curA;
   if (!confirm(`半紙 ${a.no || '（番号なし）'}（${a.kojiName || a.irai || '名前なし'}）を削除します。\n添付した資料${a.files.length ? a.files.length + '件' : ''}も消えます。見積は消えません。\n元に戻せません。よろしいですか？`)) return;
   for (const f of a.files) { try { await fdel(f.id); } catch (e) { } }
-  ankens = ankens.filter(x => x !== a); curA = null; saveAnkens(); renderListA(); showView('homeA'); toast('削除しました');
+  addTomb('anken', a.id); ankens = ankens.filter(x => x !== a); curA = null; saveAnkens(); renderListA(); showView('homeA'); toast('削除しました');
 };
 
 /* ---------- 元の半紙のExcelを開く（zipをほどく） ---------- */
@@ -2007,9 +2021,85 @@ $('#fImportA').onchange = async e => {
     try { const d = JSON.parse(await f.text()); if (d.app === 'mitsumori-hanshi' && d.anken) list.push(d.anken); else if (d.app === 'mitsumori' && Array.isArray(d.ankens)) list.push(...d.ankens); else bad++; }
     catch (er) { bad++; }
   }
-  const r = mergeAnkens(list); renderListA();
+  const r = mergeAnkens(list); renderListA(); if (r.add || r.upd) pushAll();
   toast(`取り込みました（新しく${r.add}件・更新${r.upd}件${bad ? `・読めなかったファイル${bad}件` : ''}）`, bad > 0);
 };
+
+/* ================= 同期（自分のGoogleスプレッドシートに預ける） =================
+   ・見積と半紙を、設定の「同期のURL」（Googleの同期プログラム）に送ったり受け取ったりする
+   ・同じ見積が両方で直されていたら、あとで直した方が残る
+   ・添付した資料（現調PDF・写真）の中身は送らない（その端末の中だけ） */
+var LS_SYNC = 'mitsumori.sync.v1', LS_TOMB = 'mitsumori.tomb.v1';
+var syncSt = Object.assign({ since: 0, pushed: 0, at: 0 }, load(LS_SYNC, {}));
+var tombs = load(LS_TOMB, []), syncing = false, syncAgain = false, tSync = 0, syncErr = '';
+const saveSync = () => { try { localStorage.setItem(LS_SYNC, JSON.stringify(syncSt)); localStorage.setItem(LS_TOMB, JSON.stringify(tombs)); } catch (e) { } };
+function schedSync(ms = 4000) { if (!set.syncUrl) return; clearTimeout(tSync); tSync = setTimeout(() => syncNow(), ms); }
+function addTomb(kind, id) { tombs.push({ kind, id, at: Date.now() }); saveSync(); schedSync(); }
+function pushAll() { if (!set.syncUrl) return; syncSt.pushed = 0; saveSync(); schedSync(500); }
+const SYNC_RE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
+function showSync(st) {
+  const b = $('#bSync'); b.hidden = !set.syncUrl; if (!set.syncUrl) return;
+  const tm = syncSt.at ? new Date(syncSt.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '';
+  b.textContent = st === 'busy' ? '☁ 同期中…' : st === 'err' ? '☁ 未同期' : '☁ 同期済み';
+  b.className = st === 'err' ? 'syncErr' : '';
+  b.title = st === 'err' ? `同期できませんでした（${syncErr}）。押すともう一度やります。` : `最後に同期した時刻 ${tm}。押すと今すぐ同期します。`;
+}
+async function syncNow(manual) {
+  if (!set.syncUrl) { if (manual) toast('設定で「同期のURL」を入れてください', true); return; }
+  if (syncing) { syncAgain = true; return; }
+  syncing = true; syncAgain = false; clearTimeout(tSync); showSync('busy');
+  clearTimeout(tSave); clearTimeout(tSaveA); if (cur) saveDocs(true); if (curA) saveAnkens(true);
+  const start = Date.now(), pushed = syncSt.pushed || 0;
+  const items = [
+    ...docs.filter(d => (d.updatedAt || 0) > pushed).map(d => ({ kind: 'doc', id: d.id, updatedAt: d.updatedAt || 0, data: d })),
+    ...ankens.filter(a => (a.updatedAt || 0) > pushed && !isEmptyA(a)).map(a => ({ kind: 'anken', id: a.id, updatedAt: a.updatedAt || 0, data: Object.assign({}, a, { files: [] }) })),
+    ...tombs.filter(t => t.at > pushed).map(t => ({ kind: t.kind, id: t.id, updatedAt: t.at, deleted: true }))];
+  try {
+    const r = await fetch(set.syncUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'sync', since: syncSt.since || 0, items }) });
+    if (!r.ok) throw new Error('返事 ' + r.status);
+    const res = await r.json();
+    if (!res.ok) throw new Error(res.error || '返事がおかしい');
+    const got = applyRemote(res.items || []);
+    syncSt = { since: res.now, pushed: start, at: Date.now() };
+    tombs = tombs.filter(t => t.at > start); saveSync();
+    syncErr = ''; showSync('ok');
+    if (manual || got) toast(got ? `ほかの端末の分を受け取りました（${got}件）` : `同期しました（送った分 ${items.length}件）`);
+  } catch (e) {
+    syncErr = e.message || String(e); showSync('err');
+    if (manual) toast('同期できませんでした：' + syncErr + '。電波のある所でもう一度押してください', true);
+  } finally {
+    syncing = false; if (syncAgain) schedSync(800);
+  }
+}
+/* 受け取った分を入れる。開いている見積・半紙が変わったら画面も直す */
+function applyRemote(items) {
+  let n = 0, chD = false, chA = false;
+  for (const it of items) {
+    const isDoc = it.kind === 'doc'; if (!isDoc && it.kind !== 'anken') continue;
+    const arr = isDoc ? docs : ankens, i = arr.findIndex(x => x.id === it.id), loc = arr[i];
+    if (loc && (loc.updatedAt || 0) >= it.updatedAt) continue;
+    if (!loc && (it.deleted || tombs.some(t => t.id === it.id))) continue;
+    if (it.deleted) {
+      arr.splice(i, 1); n++;
+      if (isDoc) { chD = true; if (cur === loc) { toast('この見積は、ほかの端末で削除されました', true); cur = null; retAnken = null; renderList(); showView('home'); } }
+      else { chA = true; if (curA === loc) { toast('この半紙は、ほかの端末で削除されました', true); curA = null; renderListA(); showView('homeA'); } }
+      continue;
+    }
+    if (!it.data) continue;
+    const nv = isDoc ? it.data : Object.assign(newAnken(), it.data, { files: loc ? loc.files || [] : [] });
+    if (loc) { for (const k of Object.keys(loc)) delete loc[k]; Object.assign(loc, nv); } else arr.push(nv);
+    n++; if (isDoc) chD = true; else chA = true;
+    if (loc && loc === cur) { fillForm(); renderRows(); updTotals(); }
+    if (loc && loc === curA) fillA();
+  }
+  if (chD) saveDocs(true);
+  if (chA) saveAnkens(true);
+  if (chD || chA) { refreshLists(); if (view === 'home') renderList(); if (view === 'homeA') renderListA(); if (view === 'editA' && curA) { renderVendors(); updUkeoi(); renderDocsA(); } }
+  return n;
+}
+$('#bSync').onclick = () => syncNow(true);
+setInterval(() => { if (document.visibilityState === 'visible' && set.syncUrl && !syncing) syncNow(); }, 180000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && set.syncUrl) syncNow(); });
 
 /* ================= 起動 ================= */
 const saveAll = () => { clearTimeout(tSave); clearTimeout(tSaveA); if (cur) saveDocs(); if (curA) saveAnkens(); };
@@ -2022,6 +2112,7 @@ window.addEventListener('pagehide', saveAll);
 if (IS_MOBILE) $('#bFolderA').hidden = true; else $('#bCam').hidden = true;
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 refreshLists(); renderList(); renderListA(); showView('homeA');
+showSync(syncSt.at ? 'ok' : ''); if (set.syncUrl) syncNow();
 // 作業指示書アプリなどから「?anken=番号」で来たときは、その半紙を開く
 (() => {
   const no = new URLSearchParams(location.search).get('anken'); if (!no) return;
