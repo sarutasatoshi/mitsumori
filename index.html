@@ -1599,9 +1599,14 @@ function fillFromAnken(d, a, onlyEmpty) {
 const WO_KEY = 'workOrder.docs.v1';
 const WO_SAME = /github\.io$/.test(location.hostname);
 const WO_BASE = WO_SAME ? new URL('../work-order/', location.href).href : 'https://sarutasatoshi.github.io/work-order/';
+/* 同期で受け取った作業指示書の控え（パソコンの見積アプリはデスクトップのファイルから開くので、作業指示書アプリと中身が別。同期で並べる） */
+const LS_WOC = 'mitsumori.wo.v1';
 function woOf(no) {
-  if (!no || !WO_SAME) return [];
-  try { return (JSON.parse(localStorage.getItem(WO_KEY)) || []).filter(d => d.f && toHalf(d.f.ankenNo || '').replace(/\D/g, '') === no); } catch (e) { return []; }
+  if (!no) return [];
+  const by = new Map();
+  try { for (const d of Object.values(JSON.parse(localStorage.getItem(LS_WOC)) || {})) by.set(d.id, d); } catch (e) { }
+  if (WO_SAME) try { for (const d of JSON.parse(localStorage.getItem(WO_KEY)) || []) by.set(d.id, d); } catch (e) { }
+  return [...by.values()].filter(d => d.f && toHalf(d.f.ankenNo || '').replace(/\D/g, '') === no);
 }
 
 /* ---------- 資料（端末の中のIndexedDBに保存） ---------- */
@@ -1790,17 +1795,20 @@ function renderDocsA() {
     ms.length ? ms.map(d => `<div class="ditem" data-mitsu="${d.id}"><span class="dn">見積No. ${escA(mitsuNo(d))}　${escA(d.kenmei || '')}</span><span class="pill">${d.status}</span><span class="ds">¥${yen(calc(d).total)}</span></div>`).join('')
       : '<p class="hint">まだ見積がありません。</p>';
   const ws = woOf(no);
-  $('#dWO').innerHTML = !WO_SAME ? '<p class="hint">作業指示書は、携帯（公開版）で作ったものがここに並びます。このパソコンでは並ばないので、必要ならPDFを資料として添付してください。</p>' :
-    !no ? '<p class="hint">管理番号を入れると、同じ番号の作業指示書がここに並びます。</p>' :
+  $('#dWO').innerHTML = !no ? '<p class="hint">管理番号を入れると、同じ番号の作業指示書がここに並びます。</p>' :
       ws.length ? ws.map(d => `<div class="ditem" data-wo="${d.id}"><span class="dn">${escA(d.f.koji || '（工事名なし）')}</span><span class="ds">${d.f.workDate ? dateShort(d.f.workDate) : '作業日未定'}</span></div>`).join('')
-        : '<p class="hint">まだ作業指示書がありません（作業指示書アプリの「管理番号」の欄に同じ番号を入れると並びます）。</p>';
+        : `<p class="hint">まだ作業指示書がありません（作業指示書アプリの「管理番号」の欄に同じ番号を入れると並びます${WO_SAME ? '' : '。ほかの端末で作ったものは、同期で届きます'}）。</p>`;
   const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
   const icon = t => /^image\//.test(t) ? '🖼' : /pdf/.test(t) ? '📕' : /sheet|excel/.test(t) ? '📗' : /word/.test(t) ? '📘' : '📄';
   $('#dFiles').innerHTML = a.files.length ? a.files.map(f => `<div class="ditem" data-file="${f.id}"><span>${icon(f.type)}</span><span class="dn">${escA(f.name)}</span><span class="ds">${kb(f.size)}・${dateShort(new Date(f.addedAt).toISOString().slice(0, 10))}</span><button class="sm danger" data-fdel="${f.id}" title="この資料を消す">✕</button></div>`).join('')
     : '<p class="hint">まだ資料がありません。</p>';
 }
 $('#dMitsu').addEventListener('click', e => { const it = e.target.closest('[data-mitsu]'); if (!it) return; saveAnkens(); retAnken = curA.id; openDoc(it.dataset.mitsu); });
-$('#dWO').addEventListener('click', e => { const it = e.target.closest('[data-wo]'); if (!it) return; saveAnkens(); location.href = WO_BASE + '?open=' + encodeURIComponent(it.dataset.wo); });
+$('#dWO').addEventListener('click', e => {
+  const it = e.target.closest('[data-wo]'); if (!it) return; saveAnkens();
+  const u = WO_BASE + '?open=' + encodeURIComponent(it.dataset.wo);
+  if (WO_SAME) location.href = u; else window.open(u, '_blank');
+});
 $('#dFiles').addEventListener('click', async e => {
   const del = e.target.closest('[data-fdel]');
   if (del) {
@@ -2827,8 +2835,15 @@ async function syncNow(manual) {
 }
 /* 受け取った分を入れる。開いている見積・半紙が変わったら画面も直す */
 function applyRemote(items) {
-  let n = 0, chD = false, chA = false, chO = false, chI = false;
+  let n = 0, chD = false, chA = false, chO = false, chI = false, chW = false;
+  let woc = null;
   for (const it of items) {
+    if (it.kind === 'wo') {   // 作業指示書は控えだけ（半紙の「この案件の書類」に並べる）
+      if (!woc) { try { woc = JSON.parse(localStorage.getItem(LS_WOC)) || {}; } catch (e) { woc = {}; } }
+      if (it.deleted || !it.data) delete woc[it.id];
+      else woc[it.id] = { id: it.id, f: { koji: it.data.f.koji || '', workDate: it.data.f.workDate || '', ankenNo: it.data.f.ankenNo || '' } };
+      chW = true; continue;
+    }
     if (it.kind === 'inv') {
       const i = invs.findIndex(x => x.id === it.id), loc = invs[i];
       if (loc && (loc.updatedAt || 0) >= it.updatedAt) continue;
@@ -2869,6 +2884,7 @@ function applyRemote(items) {
   if (chD) saveDocs(true);
   if (chA) saveAnkens(true);
   if (chO) { saveOrders(true); if (view === 'edit' && cur) updTotals(); }
+  if (chW) { try { localStorage.setItem(LS_WOC, JSON.stringify(woc)); } catch (e) { } if (view === 'editA' && curA) renderDocsA(); if (view === 'homeA') renderListA(); }
   if (chI) { saveInvs(true); if (view === 'edit' && cur) updTotals(); if (view === 'homeI') renderListI(); }
   if (chD || chA) { refreshLists(); if (view === 'home') renderList(); if (view === 'homeA') renderListA(); if (view === 'editA' && curA) { renderVendors(); updUkeoi(); renderDocsA(); } }
   return n;
