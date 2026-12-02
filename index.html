@@ -1429,6 +1429,19 @@ async function shareFiles(files) {
   }
   files.forEach(f => download(f, f.name)); toast('ダウンロードしました'); return true;
 }
+/* LINEで送る：LINEは「ファイル何個か＋メール本文」をまとめて渡すと選択肢に出てこない。
+   PDFを1つだけ、本文なしで渡すと出る */
+const lineBtn = id => IS_MOBILE
+  ? `<button id="${id}" style="width:100%;padding:12px;margin-top:8px;background:#06c755;border-color:#06c755;color:#fff;font-weight:700">💬 LINEで送る（PDFだけ）</button>` +
+    '<p class="hint">共有の画面で「LINE」を選び、送る相手を選んでください。メールの本文は付きません。</p>'
+  : '';
+async function sendLine(files, done) {
+  const pdf = files.filter(f => /\.pdf$/i.test(f.name)), one = (pdf.length ? pdf : files).slice(0, 1);
+  if (navigator.canShare && navigator.canShare({ files: one })) {
+    try { await navigator.share({ files: one }); done(); closeModal(); toast('送りました'); }
+    catch (e) { if (e.name !== 'AbortError') toast('送れませんでした：' + e.message, true); }
+  } else { one.forEach(f => download(f, f.name)); toast('この携帯では直接送れないので保存しました'); }
+}
 function deliver(files, label, after) {
   if (!IS_MOBILE) { files.forEach(f => download(f, f.name)); toast(`${label}を作りました（ダウンロードフォルダ）`); if (after) after(); return; }
   const kb = f => f.size > 1048576 ? (f.size / 1048576).toFixed(1) + 'MB' : Math.ceil(f.size / 1024) + 'KB';
@@ -2187,7 +2200,7 @@ $('#bSendA').onclick = () => runA(async () => {
     `<label>件名</label><div>${escA(subject)} <button class="sm" id="cpSub">コピー</button></div>` +
     `<label>添付</label><div class="hint">${files.map(f => `${escA(f.name)}（${kb(f)}）`).join('<br>')}</div></div>` +
     (IS_MOBILE
-      ? `<button class="pri" id="sGo" style="width:100%;padding:12px">📤 メールで送る</button><p class="hint">メールの画面が開いたら、宛先に総務さんを入れて送ってください。Gmailから送ると、送った半紙は自分のGmailの「送信済み」に残ります（件名の【半紙】で探せます）。</p>`
+      ? `<button class="pri" id="sGo" style="width:100%;padding:12px">📤 メールで送る</button><p class="hint">メールの画面が開いたら、宛先に総務さんを入れて送ってください。Gmailから送ると、送った半紙は自分のGmailの「送信済み」に残ります（件名の【半紙】で探せます）。</p>` + lineBtn('sLine')
       : `<button class="pri" id="sGo" style="width:100%;padding:12px">ファイルを作って Gmail を開く</button><p class="hint">ダウンロードフォルダに3つのファイルができます。開いたGmailの画面に、その3つをドラッグして添付してから送ってください。送った半紙は自分のGmailの「送信済み」に残ります。</p>`) +
     '<div class="toolbar" style="margin:8px 0 0"><div class="sp"></div><button id="sClose">閉じる</button></div>';
   $('#modal').hidden = false;
@@ -2196,6 +2209,7 @@ $('#bSendA').onclick = () => runA(async () => {
   $('#cpSub').onclick = () => cp(subject, '件名');
   $('#sClose').onclick = closeModal;
   const done = () => { a.sentAt = Date.now(); touchA(); saveAnkens(); };
+  if ($('#sLine')) $('#sLine').onclick = () => sendLine(files, done);
   $('#sGo').onclick = async () => {
     if (IS_MOBILE) {
       const data = { files, title: subject, text: body };
@@ -2436,12 +2450,13 @@ $('#bSendO').onclick = () => runA(async () => {
     `<div class="setform" style="margin-bottom:10px"><label>宛先</label><div>${to ? escA(to) : '<span class="hint">注文書の「メール」の欄に入れておくと、ここに出ます</span>'}</div>` +
     `<label>件名</label><div>${escA(subject)}</div><label>添付</label><div class="hint">${files.map(f => escA(f.name)).join('<br>')}（注文書と注文請書）</div>` +
     `<label>本文</label><textarea id="sBodyO" rows="9" style="width:100%">${escA(body)}</textarea></div>` +
-    (IS_MOBILE ? '<button class="pri" id="sGoO" style="width:100%;padding:12px">📤 メールで送る</button><p class="hint">メールの画面が開いたら、宛先を確かめて送ってください。</p>'
+    (IS_MOBILE ? '<button class="pri" id="sGoO" style="width:100%;padding:12px">📤 メールで送る</button><p class="hint">メールの画面が開いたら、宛先を確かめて送ってください。</p>' + lineBtn('sLineO')
       : '<button class="pri" id="sGoO" style="width:100%;padding:12px">PDFを作って Gmail を開く</button><p class="hint">ダウンロードフォルダにPDFができます。開いたGmailの画面に、そのPDFをドラッグして添付してから送ってください。</p>') +
     '<div class="toolbar" style="margin:8px 0 0"><div class="sp"></div><button id="sCloseO">閉じる</button></div>';
   $('#modal').hidden = false;
   $('#sCloseO').onclick = closeModal;
   const done = () => { o.sentAt = o.sentAt || Date.now(); o.updatedAt = Date.now(); saveOrders(); markOrdered(o); if (curO === o) updSentO(); };
+  if ($('#sLineO')) $('#sLineO').onclick = () => sendLine(files, done);
   $('#sGoO').onclick = async () => {
     const text = $('#sBodyO').value;
     if (IS_MOBILE) {
@@ -2764,12 +2779,13 @@ $('#bSendI').onclick = () => runA(async () => {
     `<div class="setform" style="margin-bottom:10px"><label>宛先</label><div>${to ? escA(to) : '<span class="hint">請求書の「メール」の欄に入れておくと、ここに出ます</span>'}</div>` +
     `<label>件名</label><div>${escA(subject)}</div><label>添付</label><div class="hint">${files.map(f => escA(f.name)).join('<br>')}</div>` +
     `<label>本文</label><textarea id="sBodyI" rows="9" style="width:100%">${escA(body)}</textarea></div>` +
-    (IS_MOBILE ? '<button class="pri" id="sGoI" style="width:100%;padding:12px">📤 メールで送る</button><p class="hint">メールの画面が開いたら、宛先を確かめて送ってください。</p>'
+    (IS_MOBILE ? '<button class="pri" id="sGoI" style="width:100%;padding:12px">📤 メールで送る</button><p class="hint">メールの画面が開いたら、宛先を確かめて送ってください。</p>' + lineBtn('sLineI')
       : '<button class="pri" id="sGoI" style="width:100%;padding:12px">PDFを作って Gmail を開く</button><p class="hint">ダウンロードフォルダにPDFができます。開いたGmailの画面に、そのPDFをドラッグして添付してから送ってください。</p>') +
     '<div class="toolbar" style="margin:8px 0 0"><div class="sp"></div><button id="sCloseI">閉じる</button></div>';
   $('#modal').hidden = false;
   $('#sCloseI').onclick = closeModal;
   const done = () => { v.sentAt = v.sentAt || Date.now(); v.updatedAt = Date.now(); saveInvs(); if (curI === v) updSentI(); };
+  if ($('#sLineI')) $('#sLineI').onclick = () => sendLine(files, done);
   $('#sGoI').onclick = async () => {
     const text = $('#sBodyI').value;
     if (IS_MOBILE) {
