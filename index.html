@@ -1442,6 +1442,31 @@ async function sendLine(files, done) {
     catch (e) { if (e.name !== 'AbortError') toast('送れませんでした：' + e.message, true); }
   } else { one.forEach(f => download(f, f.name)); toast('この携帯では直接送れないので保存しました'); }
 }
+/* パソコン：Outlookで送る。添付つきの「送信前のメール」(.eml・X-Unsent) を作ってダウンロード →
+   開くとOutlookアプリの新しいメール画面が、宛先・件名・本文・添付が入った状態で開く */
+const outlookBtn = id => IS_MOBILE ? ''
+  : `<button id="${id}" style="width:100%;padding:12px;margin-top:8px;background:#0f6cbd;border-color:#0f6cbd;color:#fff;font-weight:700">📧 Outlook で送る（添付つき）</button>` +
+    '<p class="hint">「〇〇_メール.eml」がダウンロードされます。それを開くと、Outlookの新しいメールが添付つきで開くので、確かめて「送信」を押してください（ブラウザ右上のダウンロード一覧からクリックで開けます）。</p>';
+async function makeEml(files, to, subject, body) {
+  const b64s = s => btoa(unescape(encodeURIComponent(s)));
+  const enc = s => '=?UTF-8?B?' + b64s(s) + '?=';
+  const wrap = s => s.replace(/.{1,76}/g, '$&\r\n');
+  const fb64 = async f => { const u = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  const B = '----=_mitsumori_' + Date.now().toString(36);
+  const L = ['X-Unsent: 1', ...(to ? ['To: ' + to] : []), 'Subject: ' + enc(subject), 'MIME-Version: 1.0', `Content-Type: multipart/mixed; boundary="${B}"`, '',
+    '--' + B, 'Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', wrap(b64s(body.replace(/\r?\n/g, '\r\n')))];
+  for (const f of files) {
+    const n = enc(f.name), type = f.type || 'application/octet-stream';
+    L.push('--' + B, `Content-Type: ${type}; name="${n}"`, 'Content-Transfer-Encoding: base64', `Content-Disposition: attachment; filename="${n}"`, '', wrap(await fb64(f)));
+  }
+  L.push('--' + B + '--', '');
+  return L.join('\r\n');
+}
+async function sendOutlook(files, to, subject, body, base, done) {
+  const eml = await makeEml(files, to, subject, body);
+  download(new Blob([eml], { type: 'message/rfc822' }), (base || subject).replace(/[\\/:*?"<>|]/g, '_') + '_メール.eml');
+  done(); closeModal(); toast('メールの下書きをダウンロードしました。開くとOutlookが立ち上がります');
+}
 function deliver(files, label, after) {
   if (!IS_MOBILE) { files.forEach(f => download(f, f.name)); toast(`${label}を作りました（ダウンロードフォルダ）`); if (after) after(); return; }
   const kb = f => f.size > 1048576 ? (f.size / 1048576).toFixed(1) + 'MB' : Math.ceil(f.size / 1024) + 'KB';
@@ -2201,7 +2226,7 @@ $('#bSendA').onclick = () => runA(async () => {
     `<label>添付</label><div class="hint">${files.map(f => `${escA(f.name)}（${kb(f)}）`).join('<br>')}</div></div>` +
     (IS_MOBILE
       ? `<button class="pri" id="sGo" style="width:100%;padding:12px">📤 メールで送る</button><p class="hint">メールの画面が開いたら、宛先に総務さんを入れて送ってください。Gmailから送ると、送った半紙は自分のGmailの「送信済み」に残ります（件名の【半紙】で探せます）。</p>` + lineBtn('sLine')
-      : `<button class="pri" id="sGo" style="width:100%;padding:12px">ファイルを作って Gmail を開く</button><p class="hint">ダウンロードフォルダに3つのファイルができます。開いたGmailの画面に、その3つをドラッグして添付してから送ってください。送った半紙は自分のGmailの「送信済み」に残ります。</p>`) +
+      : `<button class="pri" id="sGo" style="width:100%;padding:12px">ファイルを作って Gmail を開く</button><p class="hint">ダウンロードフォルダに3つのファイルができます。開いたGmailの画面に、その3つをドラッグして添付してから送ってください。送った半紙は自分のGmailの「送信済み」に残ります。</p>` + outlookBtn('sOut')) +
     '<div class="toolbar" style="margin:8px 0 0"><div class="sp"></div><button id="sClose">閉じる</button></div>';
   $('#modal').hidden = false;
   const cp = async (s, what) => { try { await navigator.clipboard.writeText(s); toast(what + 'をコピーしました'); } catch (e) { toast('コピーできませんでした', true); } };
@@ -2210,6 +2235,7 @@ $('#bSendA').onclick = () => runA(async () => {
   $('#sClose').onclick = closeModal;
   const done = () => { a.sentAt = Date.now(); touchA(); saveAnkens(); };
   if ($('#sLine')) $('#sLine').onclick = () => sendLine(files, done);
+  if ($('#sOut')) $('#sOut').onclick = () => sendOutlook(files, to, subject, body, files[0] && files[0].name.replace(/\.[^.]+$/, ''), done);
   $('#sGo').onclick = async () => {
     if (IS_MOBILE) {
       const data = { files, title: subject, text: body };
@@ -2451,12 +2477,13 @@ $('#bSendO').onclick = () => runA(async () => {
     `<label>件名</label><div>${escA(subject)}</div><label>添付</label><div class="hint">${files.map(f => escA(f.name)).join('<br>')}（注文書と注文請書）</div>` +
     `<label>本文</label><textarea id="sBodyO" rows="9" style="width:100%">${escA(body)}</textarea></div>` +
     (IS_MOBILE ? '<button class="pri" id="sGoO" style="width:100%;padding:12px">📤 メールで送る</button><p class="hint">メールの画面が開いたら、宛先を確かめて送ってください。</p>' + lineBtn('sLineO')
-      : '<button class="pri" id="sGoO" style="width:100%;padding:12px">PDFを作って Gmail を開く</button><p class="hint">ダウンロードフォルダにPDFができます。開いたGmailの画面に、そのPDFをドラッグして添付してから送ってください。</p>') +
+      : '<button class="pri" id="sGoO" style="width:100%;padding:12px">PDFを作って Gmail を開く</button><p class="hint">ダウンロードフォルダにPDFができます。開いたGmailの画面に、そのPDFをドラッグして添付してから送ってください。</p>' + outlookBtn('sOutO')) +
     '<div class="toolbar" style="margin:8px 0 0"><div class="sp"></div><button id="sCloseO">閉じる</button></div>';
   $('#modal').hidden = false;
   $('#sCloseO').onclick = closeModal;
   const done = () => { o.sentAt = o.sentAt || Date.now(); o.updatedAt = Date.now(); saveOrders(); markOrdered(o); if (curO === o) updSentO(); };
   if ($('#sLineO')) $('#sLineO').onclick = () => sendLine(files, done);
+  if ($('#sOutO')) $('#sOutO').onclick = () => sendOutlook(files, to, subject, $('#sBodyO').value, files[0] && files[0].name.replace(/\.[^.]+$/, ''), done);
   $('#sGoO').onclick = async () => {
     const text = $('#sBodyO').value;
     if (IS_MOBILE) {
@@ -2780,12 +2807,13 @@ $('#bSendI').onclick = () => runA(async () => {
     `<label>件名</label><div>${escA(subject)}</div><label>添付</label><div class="hint">${files.map(f => escA(f.name)).join('<br>')}</div>` +
     `<label>本文</label><textarea id="sBodyI" rows="9" style="width:100%">${escA(body)}</textarea></div>` +
     (IS_MOBILE ? '<button class="pri" id="sGoI" style="width:100%;padding:12px">📤 メールで送る</button><p class="hint">メールの画面が開いたら、宛先を確かめて送ってください。</p>' + lineBtn('sLineI')
-      : '<button class="pri" id="sGoI" style="width:100%;padding:12px">PDFを作って Gmail を開く</button><p class="hint">ダウンロードフォルダにPDFができます。開いたGmailの画面に、そのPDFをドラッグして添付してから送ってください。</p>') +
+      : '<button class="pri" id="sGoI" style="width:100%;padding:12px">PDFを作って Gmail を開く</button><p class="hint">ダウンロードフォルダにPDFができます。開いたGmailの画面に、そのPDFをドラッグして添付してから送ってください。</p>' + outlookBtn('sOutI')) +
     '<div class="toolbar" style="margin:8px 0 0"><div class="sp"></div><button id="sCloseI">閉じる</button></div>';
   $('#modal').hidden = false;
   $('#sCloseI').onclick = closeModal;
   const done = () => { v.sentAt = v.sentAt || Date.now(); v.updatedAt = Date.now(); saveInvs(); if (curI === v) updSentI(); };
   if ($('#sLineI')) $('#sLineI').onclick = () => sendLine(files, done);
+  if ($('#sOutI')) $('#sOutI').onclick = () => sendOutlook(files, to, subject, $('#sBodyI').value, files[0] && files[0].name.replace(/\.[^.]+$/, ''), done);
   $('#sGoI').onclick = async () => {
     const text = $('#sBodyI').value;
     if (IS_MOBILE) {
