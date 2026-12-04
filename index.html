@@ -1422,6 +1422,12 @@ function readyToExport() {
 }
 /* 携帯：できたファイルは「送る・保存する」（メール・LINE・ファイルに保存）で渡す。パソコン：ダウンロード */
 const IS_MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+/* パソコン：inputmode（携帯の数字キー用）があると、その欄でWindowsの日本語入力が切れ、次の欄でもローマ字のままになる → パソコンでは外す（全角数字は num() で半角に直る） */
+if (!IS_MOBILE) {
+  const stripIM = n => { if (n.nodeType !== 1) return; if (n.hasAttribute('inputmode')) n.removeAttribute('inputmode'); n.querySelectorAll('[inputmode]').forEach(e => e.removeAttribute('inputmode')); n.querySelectorAll('input[type="email"]').forEach(e => e.type = 'text'); };
+  stripIM(document.documentElement);
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(stripIM))).observe(document.documentElement, { childList: true, subtree: true });
+}
 async function shareFiles(files) {
   if (navigator.canShare && navigator.canShare({ files })) {
     try { await navigator.share({ files }); return true; }
