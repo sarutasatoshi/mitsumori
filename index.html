@@ -347,6 +347,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
         <label>工事場所</label><input class="wide" data-k="basho">
         <label>納入期日</label><input data-k="nouki" placeholder="例 別途協議">
         <label>担当者</label><input data-k="tanto">
+        <label>印鑑（PDF）</label><div class="row wide sealRow"><span style="flex:none">検印</span><select data-k="sealKenBy" class="sealSel"></select><span style="flex:none">担当印</span><select data-k="sealTanBy" class="sealSel"></select></div>
         <label>取引方法</label><input data-k="torihiki">
         <label>有効期限</label><input data-k="yuko">
         <label>消費税</label>
@@ -424,6 +425,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
         <div class="wide" id="oPay"></div>
         <label>材料</label>
         <label class="wide" style="text-align:left;color:inherit"><input type="checkbox" data-o="labor"> 材料は当社から支給（業者さんは手間だけ）</label>
+        <label>印鑑（PDF）</label><div class="row wide sealRow"><span style="flex:none">検印</span><select data-o="sealKenBy" class="sealSel"></select><span style="flex:none">担当印</span><select data-o="sealTanBy" class="sealSel"></select></div>
       </div>
     </div>
     <div class="card">
@@ -501,6 +503,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
         <label class="iK iKfull">請求金額（税抜）</label><input class="iK iKfull" data-iv="kingaku" inputmode="numeric" placeholder="見積の金額が入ります">
         <label class="iM">対象の月</label><input class="iM" type="month" data-iv="month">
         <label>お支払条件</label><input class="wide" data-iv="shiharai" placeholder="例 月末締め翌月末振込">
+        <label>印鑑（PDF）</label><div class="row wide sealRow"><span style="flex:none">検印</span><select data-iv="sealKenBy" class="sealSel"></select><span style="flex:none">担当印</span><select data-iv="sealTanBy" class="sealSel"></select></div>
         <label class="iK">分割請求</label>
         <label class="wide iK" style="text-align:left;color:inherit"><input type="checkbox" data-iv="bunkatsu"> 分けて請求する（出来高・前払いなど。今回の分だけ金額を入れます）</label>
       </div>
@@ -579,6 +582,17 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 function load(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
 let docs = load(LS_DOCS, []);
 let set = Object.assign({}, DEFAULT_SET, load(LS_SET, {}));
+/* 電子印鑑：検印・担当印をだれの印にするか（書類ごとに選ぶ。設定は新しい書類のはじめの値）。'' ＝押さない */
+const SEALERS = ['猿田', '吉本', '志茂', '男鹿谷'];
+if (set.sealKenBy === undefined) set.sealKenBy = set.sealKen ? (set.sealName || '') : '';
+if (set.sealTanBy === undefined) set.sealTanBy = set.sealTan ? (set.sealName || '') : '';
+const sealBy = (x, k) => x[`seal${k}By`] ?? set[`seal${k}By`] ?? '';
+const sealSeals = x => [['検印', sealBy(x, 'Ken')], ['担当印', sealBy(x, 'Tan')]];
+function sealInit(x, root) {
+  for (const k of ['Ken', 'Tan']) if (x[`seal${k}By`] === undefined) x[`seal${k}By`] = set[`seal${k}By`] || '';
+  for (const el of root.querySelectorAll('select.sealSel')) { const k = el.dataset.k || el.dataset.o || el.dataset.iv; el.innerHTML = sealOpts(x[k]); }
+}
+const sealOpts = v => `<option value="">押さない</option>` + [...new Set([...SEALERS, ...(v && !SEALERS.includes(v) ? [v] : [])])].map(n => `<option${n === v ? ' selected' : ''}>${escA(n)}</option>`).join('');
 let cur = null;
 function saveDocs(noSync) {
   try { localStorage.setItem(LS_DOCS, JSON.stringify(docs)); $('#saved').textContent = '保存しました ' + new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }); }
@@ -700,6 +714,7 @@ function openDoc(id) {
   showView('edit');
 }
 function fillForm() {
+  sealInit(cur, $('#edit'));
   for (const el of $$('#edit [data-k]')) {
     const k = el.dataset.k;
     if (el.type === 'checkbox') el.checked = !!cur[k];
@@ -1097,7 +1112,7 @@ function mitsuMeta(d) {
   return {
     title: '御見積書', en: 'QUOTATION', nos: [['見積No.', mitsuNo(d)], ['見積日', dateJa(d.date)]],
     to: d.toName || '', honor: d.honor || '', lead: '下記の通り御見積申し上げます。', info, amtLbl: '御見積金額',
-    issuer: 'self', tanto: d.tanto, seals: [['検印', set.sealKen], ['担当印', set.sealTan]],
+    issuer: 'self', tanto: d.tanto, seals: sealSeals(d),
     short: `見積No. ${mitsuNo(d)}　${d.toName || ''} ${d.honor || ''}`, xlTitle: '御　見　積　書', sheet: '見積書',
   };
 }
@@ -1152,13 +1167,13 @@ function renderPage(d, pg, pi, N, c, dpi = 200, M = mitsuMeta(d)) {
       });
     }
     // 印の欄（右から並べる）
-    M.seals.forEach(([lb, on], i) => {
+    M.seals.forEach(([lb, who], i) => {
       const bx = 195 - 18 * (M.seals.length - i);
       P.fill(bx, 80, 18, 4.5, LIGHT);
       P.rect(bx, 80, 18, 19, 0.15, '#b9c0ca');
       P.line(bx, 84.5, bx + 18, 84.5, 0.15, '#b9c0ca');
       P.text(lb, bx + 9, 82.3, { pt: 6.8, al: 'center', color: GRAY, w: 17 });
-      if (on) P.seal(set.sealName, bx + 9, 91.8, 5.9);
+      if (who) P.seal(who, bx + 9, 91.8, 5.9);
     });
     // 金額
     P.fill(15, 92, 97, 14, NAVY);
@@ -1550,13 +1565,13 @@ $('#fRestore').onchange = async e => {
 $('#bSettings').onclick = () => {
   const F = [['company', '会社名'], ['zip', '郵便番号'], ['addr', '住所'], ['tel', '電話'], ['fax', 'FAX'], ['invoice', 'インボイス登録番号'], ['kyoka', '建設業許可'], ['gyoshu', '業種'],
     ['tanto', '担当者（新しい見積に入る名前）'], ['torihiki', '取引方法（はじめの値）'], ['yuko', '有効期限（はじめの値）'], ['taxRate', '消費税率（%）'],
-    ['sealName', '電子印鑑の名前（PDFの印）'],
     ['bank', '振込先（請求書に出ます。例 ○○銀行 ○○支店 普通 口座番号）'], ['bankHolder', '口座名義（例 カ）ディーライズ）'],
     ['myName', '自分の名前（新しい半紙の案件担当者）'], ['soumuMail', '総務さんのメールアドレス（半紙の送り先）']];
   $('#mbox').innerHTML = '<h2>設定</h2><div class="setform">' +
     F.map(([k, l]) => `<label>${l}</label><input data-s="${k}" value="${escA(set[k])}">`).join('') +
     `<label>日付の書き方</label><label style="text-align:left;color:inherit"><input type="checkbox" data-s="wareki"${set.wareki ? ' checked' : ''}> 和暦（令和◯年）で書く</label>` +
-    `<label>電子印鑑を押す欄</label><div style="display:flex;gap:16px"><label style="color:inherit"><input type="checkbox" data-s="sealKen"${set.sealKen ? ' checked' : ''}> 検印</label><label style="color:inherit"><input type="checkbox" data-s="sealTan"${set.sealTan ? ' checked' : ''}> 担当印</label></div>` +
+    `<label>電子印鑑（新しい書類のはじめの値）</label><div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">検印 <select data-s="sealKenBy" style="width:auto">${sealOpts(set.sealKenBy)}</select> 担当印 <select data-s="sealTanBy" style="width:auto">${sealOpts(set.sealTanBy)}</select></div>` +
+    `<div class="hint">見積・注文書・請求書の画面で、書類ごとに変えられます。</div></div>` +
     `<label>同期のURL</label><div><input data-s="syncUrl" value="${escA(set.syncUrl || '')}" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%">` +
     `<div class="hint">携帯とパソコンで見積・半紙を自動でそろえるための、自分のGoogleの置き場所です。<b>人に教えないでください。</b>空にすると同期をやめます。</div>` +
     (!IS_MOBILE && set.syncUrl ? '<button type="button" class="sm" id="sMailUrl" style="margin-top:4px">このURLを自分の携帯へメールする</button>' : '') + '</div></div>' +
@@ -2357,6 +2372,7 @@ function updTitleO() { $('#hTitle').textContent = curO ? `注文書 ${curO.no}�
 const orderDoc = o => ({ rows: o.rows, taxIn: true, note: o.note || '' });
 function fillO() {
   const o = curO;
+  sealInit(o, $('#editO'));
   for (const el of $$('#editO [data-o]')) { const k = el.dataset.o; if (el.type === 'checkbox') el.checked = !!o[k]; else el.value = o[k] ?? ''; }
   $('#oNo').textContent = o.no;
   const d = docs.find(x => x.id === o.docId);
@@ -2433,11 +2449,11 @@ function orderMeta(o, uke) {
   return uke ? {
     title: '注文請書', en: 'ACKNOWLEDGEMENT', nos: [['注文No.', o.no], ['注文日', dateJa(o.date)], ['請書日', '　　年　　月　　日']],
     to: set.company, honor: '御中', lead: '下記の通りお請けいたします。', info, amtLbl: '請負金額',
-    issuer: 'other', seals: [['受注者印', false]], short: `注文No. ${o.no}　注文請書`, xlTitle: '注　文　請　書', sheet: '注文請書',
+    issuer: 'other', seals: [['受注者印', '']], short: `注文No. ${o.no}　注文請書`, xlTitle: '注　文　請　書', sheet: '注文請書',
   } : {
     title: '注文書', en: 'PURCHASE ORDER', nos: [['注文No.', o.no], ['注文日', dateJa(o.date)]],
     to: o.vendor || '', honor: '御中', lead: '下記の通り注文いたします。', info, amtLbl: '注文金額',
-    issuer: 'self', tanto: set.myName || set.tanto, seals: [['検印', set.sealKen], ['担当印', set.sealTan]],
+    issuer: 'self', tanto: set.myName || set.tanto, seals: sealSeals(o),
     short: `注文No. ${o.no}　${o.vendor || ''} 御中`, xlTitle: '注　文　書', sheet: '注文書',
   };
 }
@@ -2670,6 +2686,7 @@ $('#bBackI').onclick = leaveI;
 function updTitleI() { $('#hTitle').textContent = curI ? `請求書 ${curI.no}　${curI.toName}` : '請求書'; }
 function fillI() {
   const v = curI, K = v.type === 'koji';
+  sealInit(v, $('#editI'));
   for (const el of $$('#editI [data-iv]')) { const k = el.dataset.iv; if (el.type === 'checkbox') el.checked = !!v[k]; else el.value = v[k] ?? ''; }
   $$('#editI .iK').forEach(el => el.hidden = !K);
   $$('#editI .iM').forEach(el => el.hidden = K);
@@ -2762,7 +2779,7 @@ function invMeta(v) {
   return {
     title: '御請求書', en: 'INVOICE', nos: [['請求No.', v.no], ['請求日', dateJa(v.date)]],
     to: v.toName || '', toAddr: (v.addr || '').trim(), honor: v.honor || '御中', lead: '下記の通りご請求申し上げます。', info, amtLbl: 'ご請求金額',
-    issuer: 'self', tanto: set.myName || set.tanto, seals: [['検印', set.sealKen], ['担当印', set.sealTan]],
+    issuer: 'self', tanto: set.myName || set.tanto, seals: sealSeals(v),
     short: `請求No. ${v.no}　${v.toName || ''} ${v.honor || ''}`, xlTitle: '御　請　求　書', sheet: '請求書', noteTitle: 'お振込先・備考',
   };
 }
