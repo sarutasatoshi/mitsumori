@@ -70,6 +70,36 @@ table.rows td.no{color:var(--sub);text-align:center;width:34px}
 table.rows td.amt{text-align:right;width:110px;padding-right:8px;font-variant-numeric:tabular-nums}
 table.rows td.ops{white-space:nowrap;width:86px}
 table.rows tr.miss td.int input{border-color:#e0a020;background:#fffaf0}
+#lockBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 20px;background:#fff1d6;border-bottom:1px solid #f0c67c;color:#8a4b08;position:sticky;top:0;z-index:4}
+#lockBar.info{background:#eef4fb;border-color:#c9dcf2;color:#28527f}
+[inert]{opacity:.72}
+.buyForm{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:10px}
+.buyForm label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--sub)}
+.buyForm .g{flex:1 1 180px}
+.buyForm #byAmt{width:120px}
+.buyRow{display:flex;gap:4px 12px;flex-wrap:wrap;align-items:center;padding:7px 0;border-bottom:1px solid #e6eaef}
+.buyRow .nm{flex:1 1 180px}
+.buyRow.on{background:var(--pri2)}
+#dFiles.ro [data-fdel]{display:none}
+button:disabled{opacity:.45;cursor:default}
+button.endOn{background:#e3f5e8;border-color:#9fd3ae;color:#1e7a3c}
+.pill.end{background:#1e7a3c;color:#fff}
+.mwrap{overflow-x:auto}
+table.mt{width:100%;border-collapse:collapse;min-width:820px}
+table.mt th{font-weight:normal;font-size:12px;color:var(--sub);text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd);white-space:nowrap}
+table.mt td{padding:7px 8px;border-bottom:1px solid #e6eaef;white-space:nowrap}
+table.mt td.w{white-space:normal;min-width:200px}
+table.mt tbody tr[data-m],table.mt tbody tr[data-no]{cursor:pointer}
+table.mt tbody tr[data-m]:hover,table.mt tbody tr[data-no]:hover{background:var(--pri2)}
+table.mt tr.on td{background:var(--pri2);font-weight:bold}
+table.mt tr.zero td{color:#a3acb8}
+table.mt tbody tr[data-vd],table.mt tbody tr[data-inv]{cursor:pointer}
+table.mt.wide td:first-child,table.mt.wide th:first-child{position:sticky;left:0;background:#fff}
+.gate{max-width:440px;margin:30px auto}
+.gate input[type=password]{width:100%;margin:4px 0 10px}
+.urow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid #e6eaef}
+.urow input[data-un]{flex:1 1 120px}
+table.mt tr.tot td{border-top:2px solid var(--tx);border-bottom:none;font-weight:bold}
 .addrow{display:flex;gap:8px;margin-top:8px}
 textarea{width:100%;min-height:70px;resize:vertical}
 .hint{color:var(--sub);font-size:12px}
@@ -192,10 +222,35 @@ textarea{width:100%;min-height:70px;resize:vertical}
   <h1 id="hTitle">見積アプリ</h1>
   <span id="saved"></span>
   <div class="sp"></div>
-  <div class="tabs" id="tabs"><button data-tab="homeA">案件（半紙）</button><button data-tab="home">見積</button><button data-tab="homeI">請求書</button></div>
+  <div class="tabs" id="tabs"><button data-tab="homeA">案件（半紙）</button><button data-tab="home">見積</button><button data-tab="homeI">請求書</button><button data-tab="homeM">管理</button></div>
   <button id="bSync" hidden></button>
   <button id="bSettings">設定</button>
 </header>
+<div id="lockBar" hidden></div>
+
+<main id="homeM" hidden>
+  <div id="admGate"></div>
+  <div id="admBody" hidden>
+    <div class="toolbar">
+      <label for="fKi">期</label><select id="fKi"></select>
+      <div class="sp"></div>
+      <button id="bAdmUsers">使う人</button><button id="bAdmComp">会社の共通設定</button><button id="bAdmPass">合言葉を変える</button><button id="bAdmLock">🔒 閉じる</button>
+    </div>
+    <div class="card"><h2>月ごとのまとめ <span class="hint">（金額は税抜。月を押すと、下にその月の案件が出ます）</span></h2>
+      <div class="mwrap"><table class="mt">
+        <thead><tr><th>月</th><th class="num">受注金額</th><th class="num">終了件数</th><th class="num">売上</th><th class="num">原価</th><th class="num">粗利</th><th class="num">粗利率</th><th class="num">未請求</th><th class="num">入金待ち</th><th class="num">入金済み</th></tr></thead>
+        <tbody id="mMonths"></tbody>
+      </table></div>
+      <p class="hint" style="margin:8px 0 0">受注金額は受注した日の月、売上から右は作業終了日の月で数えています。</p><p class="msg warn" id="mNote" style="margin:4px 0 0"></p></div>
+    <div class="card"><h2 id="mTitle"></h2><div class="mwrap" id="mCases"></div></div>
+    <div class="card"><h2 id="mGoTitle"></h2><div class="mwrap" id="mGoing"></div></div>
+    <div class="card"><h2>未請求・未入金</h2><div class="mwrap" id="mUnpaid"></div></div>
+    <div class="card"><h2>協業への支払（会社ごと） <span class="hint">（税抜。会社を押すと内訳が出ます）</span></h2><div class="mwrap" id="mVends"></div><div class="mwrap" id="mVendDet"></div>
+      <p class="hint" style="margin:8px 0 0">支払う月は、作業終了日と、注文書の支払条件（40日・25日）から出しています。</p></div>
+    <div class="card"><h2>経費の項目ごと <span class="hint">（税抜。見積の画面の「追加でかかった経費」の合計）</span></h2><div class="mwrap" id="mCats"></div>
+      <p class="hint" style="margin:8px 0 0">使った日の月で数えています。進行中の工事の分も入るので、上の「原価」とは合いません。</p></div>
+  </div>
+</main>
 
 <main id="homeA" hidden>
   <div class="toolbar">
@@ -216,6 +271,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
 <main id="editA" hidden>
   <div class="toolbar">
     <button id="bBackA">← 一覧へ</button>
+    <button id="bEndA">作業終了</button>
     <div class="sp"></div>
     <button id="bPrevA">仕上がりを見る</button>
     <button class="pri" id="bPdfA">PDF</button>
@@ -314,6 +370,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
 <main id="edit" hidden>
   <div class="toolbar">
     <button id="bBack">← 一覧へ</button>
+    <button id="bEnd">作業終了</button>
     <div class="sp"></div>
     <button id="bPreview">仕上がりを見る</button>
     <button class="pri" id="bPdf">PDFを作る</button>
@@ -340,6 +397,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
           <label style="color:inherit"><input type="radio" name="toType" value="直接" data-k="toType"> 直接のお客さん</label>
         </div>
         <label>状態</label><select data-k="status" id="fStatusEdit"></select>
+        <label id="jucLbl">受注した日</label><input type="date" data-k="juchuDate" id="fJuchu">
         <label>宛先</label>
         <div class="row wide"><input data-k="toName" list="dl-to" placeholder="例 セントラル理研株式会社"><select data-k="honor" style="flex:none;width:80px"><option>御中</option><option>様</option></select></div>
         <label id="endLbl">最終の客先</label><input class="wide" data-k="endClient" list="dl-end" placeholder="商社さんの先のお客さん（例 ENEOS株式会社 川崎製油所）">
@@ -366,9 +424,11 @@ textarea{width:100%;min-height:70px;resize:vertical}
         <table class="sum">
           <tr><td>外注の合計</td><td class="num" id="sGai"></td></tr>
           <tr><td>自社の原価</td><td class="num" id="sOwn"></td></tr>
+          <tr id="sBuyRow"><td>追加でかかった経費</td><td class="num" id="sBuy"></td></tr>
           <tr><td>原価の合計</td><td class="num" id="sCost"></td></tr>
           <tr><td><b>粗利</b>（見積 − 原価）</td><td class="num" id="sRest"></td></tr>
         </table>
+        <div id="sEndNote" class="msg warn" hidden></div>
         <div id="sVendors" style="margin-top:6px"></div>
       </div>
       <div class="inner">
@@ -398,6 +458,21 @@ textarea{width:100%;min-height:70px;resize:vertical}
     <h2>特記事項 <span class="hint">（見積書の表の下に出ます。何行でも書けます。入りきらないときは次のページに続きます）</span></h2>
     <textarea data-k="note" rows="5" placeholder="例&#10;・工期4日間（予備日1日含む）での見積となります&#10;・作業員のトイレ、電源、水道の無償貸与をお願い致します&#10;・その他、本見積に記載なき事項は別途お見積りとなります"></textarea>
   </div>
+  <div id="buyBox"><div class="card">
+    <h2>追加でかかった経費 <span class="hint">（買い足した材料、駐車場代など。社内用で、見積書には出ません。この現場の原価に足されます）</span></h2>
+    <div id="buyList"></div>
+    <div class="buyForm" id="buyForm">
+      <label>使った日<input type="date" id="byDate"></label>
+      <label>項目<select id="byCat"></select></label>
+      <label class="g">内容<input id="byName" placeholder="例 アンカーボルト M10 20本"></label>
+      <label class="g">店・支払先<input id="byShop" list="dl-shop" placeholder="例 コーナン"></label>
+      <label>金額<input id="byAmt" class="n" inputmode="decimal"></label>
+      <label>税<select id="byTax"><option value="込">税込</option><option value="抜">税抜</option></select></label>
+      <button class="pri" id="byAdd">＋ 追加</button><button id="byCancel" hidden>やめる</button>
+      <datalist id="dl-shop"></datalist>
+    </div>
+    <p class="hint" id="byHint" style="margin:8px 0 0">レシートの金額は「税込」のまま入れてください。原価には税抜に直して足します。上の明細の「原価」にもう入れてあるものは、二重になるので入れないでください。</p>
+  </div></div>
 </main>
 
 <main id="editO" hidden>
@@ -601,7 +676,7 @@ function saveDocs(noSync) {
 }
 function saveSet() { try { localStorage.setItem(LS_SET, JSON.stringify(set)); } catch (e) { toast('設定を保存できませんでした', true); } }
 let tSave = 0;
-function touch() { if (cur) cur.updatedAt = Date.now(); clearTimeout(tSave); $('#saved').textContent = '保存中…'; tSave = setTimeout(saveDocs, 400); }
+function touch() { if (cur) bump(cur); clearTimeout(tSave); $('#saved').textContent = '保存中…'; tSave = setTimeout(saveDocs, 400); }
 function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : ''); clearTimeout(t._t); t._t = setTimeout(() => t.className = '', err ? 4500 : 2200); }
 
 /* ================= 数字と日付 ================= */
@@ -671,10 +746,12 @@ function checkAnken(d) {
 let view = 'homeA';
 function showView(v) {
   view = v;
-  for (const id of ['home', 'edit', 'homeA', 'editA', 'editO', 'homeI', 'editI']) $('#' + id).hidden = v !== id;
+  if (v !== 'edit') flushBuy();
+  for (const id of ['home', 'edit', 'homeA', 'editA', 'editO', 'homeI', 'editI', 'homeM']) $('#' + id).hidden = v !== id;
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === v || ((v === 'edit' || v === 'editO') && b.dataset.tab === 'home') || (v === 'editA' && b.dataset.tab === 'homeA') || (v === 'editI' && b.dataset.tab === 'homeI')));
-  if (v === 'home' || v === 'homeA' || v === 'homeI') $('#hTitle').textContent = { home: '見積の一覧', homeA: '案件（半紙）の一覧', homeI: '請求書の一覧' }[v];
+  if (/^home/.test(v)) $('#hTitle').textContent = { home: '見積の一覧', homeA: '案件（半紙）の一覧', homeI: '請求書の一覧', homeM: '管理' }[v];
   window.scrollTo(0, 0);
+  lockView();
 }
 function renderList() {
   const q = toHalf($('#q').value).trim().toLowerCase(), fs = $('#fStatus').value;
@@ -686,7 +763,7 @@ function renderList() {
   $('#listBody').innerHTML = list.map(d => {
     const c = calc(d);
     return `<tr data-id="${d.id}"><td>${esc(mitsuNo(d))}</td><td>${dateShort(d.date)}</td><td>${esc(d.toName)}${d.endClient ? `<br><span class="hint">${esc(d.endClient)}</span>` : ''}</td>` +
-      `<td>${esc(d.kenmei)}</td><td class="num">${yen(c.total)}</td><td class="num">${c.gai ? yen(c.gai) : ''}</td><td><span class="pill ${sc[d.status] || ''}">${d.status}</span></td></tr>`;
+      `<td>${esc(d.kenmei)}</td><td class="num">${yen(c.total)}</td><td class="num">${c.gai ? yen(c.gai) : ''}</td><td><span class="pill ${sc[d.status] || ''}">${d.status}</span>${endPill(d.ankenNo)}</td></tr>`;
   }).join('');
   $('#empty').hidden = docs.length > 0;
   $('#empty').textContent = docs.length ? '' : 'まだ見積がありません。「＋ 新しい見積」から作ってください。';
@@ -721,14 +798,16 @@ function fillForm() {
     else if (el.type === 'radio') el.checked = cur[k] === el.value;
     else el.value = cur[k] ?? '';
   }
-  updAnken(); updTitle(); updEnd();
+  updAnken(); updTitle(); updEnd(); updJuchu();
 }
+function updJuchu() { const on = cur.status === '受注'; $('#jucLbl').hidden = $('#fJuchu').hidden = !on; if (on) $('#fJuchu').value = cur.juchuDate || ''; }
 function updTitle() { $('#hTitle').textContent = cur ? `見積 ${mitsuNo(cur)}${cur.kenmei ? '　' + cur.kenmei : ''}` : '見積の一覧'; }
 function updEnd() { const on = cur.toType === '商社'; $('#endLbl').style.opacity = on ? 1 : .45; }
 function updAnken() {
   const r = checkAnken(cur), m = $('#ankenMsg');
   m.className = 'msg ' + r.lv; m.textContent = r.lv === 'ok' ? '' : r.msg;
   $('#fAnken').classList.toggle('bad', r.lv === 'err' && !!cur.ankenNo);
+  updEndBtn(); updCost();
   $('#edaTxt').textContent = cur.ankenNo ? `版 ${cur.eda || 1}　→ 見積No. ${mitsuNo(cur)}` : '';
   // 同じ番号の半紙があれば知らせる
   const a = cur.ankenNo && ankens.find(x => x.no === cur.ankenNo), L = $('#ankLink');
@@ -748,6 +827,7 @@ $('#edit').addEventListener('input', e => {
   else cur[k] = el.value;
   if (k === 'ankenNo') { updAnken(); }
   if (k === 'toType') { cur.honor = cur.toType === '商社' ? '御中' : cur.honor; fillForm(); }
+  if (k === 'status') { if (cur.status === '受注' && !cur.juchuDate) cur.juchuDate = todayISO(); updJuchu(); }
   if (k === 'taxIn') updTotals();
   updTitle(); touch();
 });
@@ -857,8 +937,7 @@ function updTotals() {
   $('#sTaxLbl').textContent = `消費税（${c.rate}%）`; $('#sTax').textContent = yen(c.tax);
   $('#sTotLbl').textContent = cur.taxIn ? '見積金額（税込）' : '見積金額（税抜）';
   $('#sTot').textContent = '¥' + yen(c.total);
-  $('#sGai').textContent = yen(c.gai); $('#sOwn').textContent = yen(c.own); $('#sCost').textContent = yen(c.cost);
-  $('#sRest').textContent = yen(c.rest) + (c.sub ? `（${Math.round(c.rest / c.sub * 1000) / 10}%）` : '');
+  $('#sGai').textContent = yen(c.gai); $('#sOwn').textContent = yen(c.own); updCost();
   const esc = s => String(s).replace(/[&<]/g, ch => ch === '&' ? '&amp;' : '&lt;');
   $('#sVendors').innerHTML = c.vend.size ? '<div class="hint">外注先ごと（「注文書」を押すと、その外注先への注文書を作ります）</div>' +
     [...c.vend].map(([k, v]) => {
@@ -875,7 +954,7 @@ let retAnken = null; // 半紙の画面から見積を開いたときの戻り�
 function leaveMitsu() {
   saveDocs(); cur = null; refreshLists();
   const back = retAnken && ankens.find(a => a.id === retAnken); retAnken = null;
-  if (back) openAnken(back.id); else { updTitle(); renderList(); showView('home'); }
+  if (back) openAnken(back.id); else if (retM) openM(); else { updTitle(); renderList(); showView('home'); }
 }
 $('#bBack').onclick = leaveMitsu;
 $('#sVendors').addEventListener('click', e => {
@@ -889,7 +968,7 @@ $('#bDel').onclick = () => {
 };
 function copyDoc(sameAnken) {
   const d = JSON.parse(JSON.stringify(cur));
-  Object.assign(d, { id: uid(), date: todayISO(), status: '作成中', createdAt: Date.now(), updatedAt: Date.now() });
+  Object.assign(d, { id: uid(), date: todayISO(), status: '作成中', juchuDate: '', createdAt: Date.now(), updatedAt: Date.now() });
   if (sameAnken) d.eda = nextEda(d.ankenNo, d.id); else { d.ankenNo = ''; d.eda = 1; }
   docs.push(d); saveDocs(); openDoc(d.id);
   toast(sameAnken ? `「版 ${d.eda}」を作りました` : 'コピーしました。案件No.を入れてください');
@@ -1524,7 +1603,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal
 
 /* ================= 控え（バックアップ） ================= */
 $('#bBackup').onclick = () => {
-  const data = { app: 'mitsumori', ver: 1, savedAt: new Date().toISOString(), settings: set, docs, ankens, orders, invs };
+  const data = { app: 'mitsumori', ver: 1, savedAt: new Date().toISOString(), settings: set, docs, ankens, orders, invs, ends, buys };
   const d = new Date();
   const name = `見積アプリ_控え_${IS_MOBILE ? '携帯_' : ''}${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}.json`;
   const file = new File([JSON.stringify(data, null, 1)], name, { type: 'application/json' });
@@ -1556,24 +1635,34 @@ $('#fRestore').onchange = async e => {
     if (i < 0) invs.push(v); else if ((v.updatedAt || 0) > (invs[i].updatedAt || 0)) invs[i] = v;
   }
   saveInvs(true);
-  if (data.settings && confirm('控えに入っている設定も読み込みますか？')) { set = Object.assign({}, DEFAULT_SET, data.settings); saveSet(); }
+  for (const x of data.ends || []) {
+    const i = ends.findIndex(e => e.id === x.id);
+    if (i < 0) ends.push(x); else if ((x.updatedAt || 0) > (ends[i].updatedAt || 0)) ends[i] = x;
+  }
+  saveEnds(true);
+  for (const x of data.buys || []) {
+    const i = buys.findIndex(e => e.id === x.id);
+    if (i < 0) buys.push(x); else if ((x.updatedAt || 0) > (buys[i].updatedAt || 0)) buys[i] = x;
+  }
+  saveBuys(true);
+  if (data.settings && confirm('控えに入っている設定も読み込みますか？')) { set = Object.assign({}, DEFAULT_SET, data.settings); saveSet(); applyCfg(); }
   saveDocs(); refreshLists(); renderList(); renderListA(); pushAll();
   toast(`読み込みました（見積：新しく${add}件・更新${upd}件／半紙：新しく${ra.add}件・更新${ra.upd}件）`);
 };
 
 /* ================= 設定 ================= */
 $('#bSettings').onclick = () => {
-  const F = [['company', '会社名'], ['zip', '郵便番号'], ['addr', '住所'], ['tel', '電話'], ['fax', 'FAX'], ['invoice', 'インボイス登録番号'], ['kyoka', '建設業許可'], ['gyoshu', '業種'],
-    ['tanto', '担当者（新しい見積に入る名前）'], ['torihiki', '取引方法（はじめの値）'], ['yuko', '有効期限（はじめの値）'], ['taxRate', '消費税率（%）'],
-    ['bank', '振込先（請求書に出ます。例 ○○銀行 ○○支店 普通 口座番号）'], ['bankHolder', '口座名義（例 カ）ディーライズ）'],
-    ['myName', '自分の名前（新しい半紙の案件担当者）'], ['soumuMail', '総務さんのメールアドレス（半紙の送り先）']];
+  const shared = cfgs[0] && cfgs[0].company;
+  const F = [['myName', '自分の名前（「○○さんが編集中」と、新しい半紙の担当者に出ます）'], ['tanto', '担当者（新しい見積に入る名前）'], ...(shared ? [] : COMP)];
   $('#mbox').innerHTML = '<h2>設定</h2><div class="setform">' +
-    F.map(([k, l]) => `<label>${l}</label><input data-s="${k}" value="${escA(set[k])}">`).join('') +
+    F.map(([k, l]) => `<label>${l}</label><input data-s="${k}"${k === 'myName' ? ' list="dl-me"' : ''} value="${escA(set[k])}">`).join('') + `<datalist id="dl-me">${usersOf().map(u => `<option value="${escA(u.name)}">`).join('')}</datalist>` +
+    (shared ? '<label>会社の情報</label><div class="hint">会社名・住所・振込先などは、全員で同じものを使っています。「管理」の「会社の共通設定」で直せます。</div>' : '') +
     `<label>日付の書き方</label><label style="text-align:left;color:inherit"><input type="checkbox" data-s="wareki"${set.wareki ? ' checked' : ''}> 和暦（令和◯年）で書く</label>` +
     `<label>電子印鑑（新しい書類のはじめの値）</label><div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">検印 <select data-s="sealKenBy" style="width:auto">${sealOpts(set.sealKenBy)}</select> 担当印 <select data-s="sealTanBy" style="width:auto">${sealOpts(set.sealTanBy)}</select></div>` +
     `<div class="hint">見積・注文書・請求書の画面で、書類ごとに変えられます。</div></div>` +
     `<label>同期のURL</label><div><input data-s="syncUrl" value="${escA(set.syncUrl || '')}" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%">` +
-    `<div class="hint">携帯とパソコンで見積・半紙を自動でそろえるための、自分のGoogleの置き場所です。<b>人に教えないでください。</b>空にすると同期をやめます。</div>` +
+    `<div class="hint">携帯とパソコンで見積・半紙を自動でそろえるための、会社のGoogleの置き場所です。<b>一緒に使う人だけに教えてください。</b>このURLを知っている人は、中身を全部見られます。空にすると同期をやめます。</div>` +
+    (lockOff ? '<div class="msg warn">Googleの同期プログラムが古い版です。新しい版に貼り替えるまで、「○○さんが編集中」は出ません。</div>' : '') +
     (!IS_MOBILE && set.syncUrl ? '<button type="button" class="sm" id="sMailUrl" style="margin-top:4px">このURLを自分の携帯へメールする</button>' : '') + '</div></div>' +
     '<div class="toolbar" style="margin:14px 0 0"><div class="sp"></div><button id="sCancel">やめる</button><button class="pri" id="sOk">保存する</button></div>';
   $('#modal').hidden = false;
@@ -1584,8 +1673,8 @@ $('#bSettings').onclick = () => {
     if (u && !SYNC_RE.test(u)) { toast('同期のURLの形が違います。「https://script.google.com/macros/s/」で始まり「/exec」で終わるURLを貼ってください', true); return; }
     const oldUrl = set.syncUrl || '';
     for (const el of $$('[data-s]')) { const k = el.dataset.s; set[k] = el.type === 'checkbox' ? el.checked : (k === 'taxRate' ? (num(el.value) || 10) : el.value.trim()); }
-    saveSet(); closeModal(); if (cur) updTotals(); toast('設定を保存しました');
-    if (set.syncUrl !== oldUrl) { syncSt = { since: 0, pushed: 0, at: 0 }; saveSync(); showSync(''); if (set.syncUrl) syncNow(true); }
+    saveSet(); closeModal(); if (cur) updTotals(); toast('設定を保存しました'); paintLock(); applyCfg();
+    if (set.syncUrl !== oldUrl) { lockOff = false; syncSt = { since: 0, pushed: 0, at: 0, base: {}, conf: {} }; saveSync(); showSync(''); if (set.syncUrl) syncNow(true); }
   };
 };
 
@@ -1595,7 +1684,7 @@ $('#bSettings').onclick = () => {
    ・PDFとExcelは、元の半紙のExcel（hanshi-template.js）を下敷きにして作る
    ===================================================================== */
 const LS_ANK = 'mitsumori.anken.v1';
-const KUBUN = ['一般客', '既契約', '新規'], STAFF = ['猿田', '吉本', '男鹿谷'], SHIHARAI = ['済', '未'], PARKING = ['P有', 'P無', '有料'];
+const KUBUN = ['一般客', '既契約', '新規'], STAFF = ['猿田', '吉本', '志茂', '男鹿谷'], SHIHARAI = ['済', '未'], PARKING = ['P有', 'P無', '有料'];
 const NAIYO = ['改修工事', '移設作業', '電気工事', 'ダクト工事', '給排水工事', '保守点検', '除去工事', '検体採取', '調査・打合せ', '現調依頼', '見積依頼', 'その他'];
 const CHIP_OPTS = { kubun: KUBUN, tanto: [...STAFF, 'その他'], shiharai: SHIHARAI, parking: PARKING, naiyo: NAIYO };
 const MEMO_LINES = 10, VEND_ROWS = 7;
@@ -1606,7 +1695,7 @@ function saveAnkens(noSync) {
   catch (e) { toast('保存できませんでした：' + e.message, true); }
   if (!noSync) schedSync();
 }
-function touchA() { if (curA) curA.updatedAt = Date.now(); clearTimeout(tSaveA); $('#saved').textContent = '保存中…'; tSaveA = setTimeout(saveAnkens, 400); }
+function touchA() { if (curA) bump(curA); clearTimeout(tSaveA); $('#saved').textContent = '保存中…'; tSaveA = setTimeout(saveAnkens, 400); }
 function newAnken() {
   const me = (set.myName || '').trim();
   return {
@@ -1639,8 +1728,8 @@ function syncVendors(a) {
     out.push(o ? Object.assign(o, { amt: v.amt, ordered: o.ordered || sent }) : { id: uid(), src: 'mitsu', name, koshu: '', ordered: sent, amt: v.amt, biko: v.labor ? '材料支給' : '' });
   }
   for (const r of old) if (r.src !== 'mitsu' && r.src !== 'own') out.push(r);
-  // 自社の原価の合計（見積の自社の行の原価）。用紙ではいちばん下の行に入る
-  const own = m ? calc(m).own : 0;
+  // 自社の原価の合計（見積の自社の行の原価＋追加でかかった経費）。用紙ではいちばん下の行に入る
+  const own = (m ? calc(m).own : 0) + buySum(a.no);
   if (own) { const o = old.find(r => r.src === 'own'); out.push(Object.assign(o || { id: uid(), src: 'own', koshu: '', ordered: false, biko: '' }, { name: '自社原価計', amt: own })); }
   const changed = JSON.stringify(out) !== JSON.stringify(old);
   a.vendors = out; return changed;
@@ -1733,7 +1822,7 @@ function renderListA() {
     const ds = [nm && `見積${nm}`, nw && `指示書${nw}`, nf && `資料${nf}`].filter(Boolean).join('・');
     return `<tr data-id="${a.id}"><td>${escA(a.no || '（番号なし）')}</td><td>${dateShort(a.uketsuke)}</td>` +
       `<td>${escA(a.kojiName || '（工事名称なし）')}${a.genba ? `<br><span class="hint">${escA(a.genba)}</span>` : ''}</td><td>${escA(a.irai)}</td>` +
-      `<td>${escA(tantoName(a))}</td><td>${ds}</td><td>${a.sentAt ? '<span class="pill s2">送信済み</span>' : ''}</td></tr>`;
+      `<td>${escA(tantoName(a))}</td><td>${ds}</td><td>${a.sentAt ? '<span class="pill s2">送信済み</span>' : ''}${endPill(a.no)}</td></tr>`;
   }).join('');
   const e = $('#emptyA');
   e.hidden = list.length > 0;
@@ -1752,7 +1841,9 @@ $$('#tabs button').forEach(b => b.onclick = () => {
   if (view === 'editA') leaveA(true);
   if (view === 'editO') { clearTimeout(tSaveO); saveOrders(); curO = null; }
   if (view === 'editI') { clearTimeout(tSaveI); saveInvs(); curI = null; }
+  retM = false;
   if (b.dataset.tab === 'home') { renderList(); showView('home'); }
+  else if (b.dataset.tab === 'homeM') openM();
   else if (b.dataset.tab === 'homeI') { renderListI(); showView('homeI'); }
   else { renderListA(); showView('homeA'); }
 });
@@ -1768,7 +1859,7 @@ function leaveA(quiet) {
   clearTimeout(tSaveA);
   if (curA && isEmptyA(curA)) ankens = ankens.filter(a => a !== curA);
   saveAnkens(); curA = null;
-  if (!quiet) { renderListA(); showView('homeA'); }
+  if (!quiet) { if (retM) return openM(); renderListA(); showView('homeA'); }
 }
 $('#bBackA').onclick = () => leaveA();
 function updTitleA() { $('#hTitle').textContent = curA ? `半紙 ${curA.no || '（番号なし）'}${curA.kojiName ? '　' + curA.kojiName : ''}` : '案件（半紙）の一覧'; }
@@ -1792,6 +1883,7 @@ $('#editA').addEventListener('click', e => {
   if (k === 'tanto' && curA.tanto === 'その他') $('[data-a="tantoOther"]').focus();
 });
 function updNoA() {
+  updEndBtn();
   const r = checkNoA(curA), m = $('#noMsg');
   m.className = 'msg ' + r.lv; m.textContent = r.lv === 'ok' || (r.lv === 'err' && !curA.no) ? '' : r.msg;
   $('[data-a="no"]').classList.toggle('bad', r.lv === 'err' && !!curA.no);
@@ -1822,7 +1914,7 @@ function renderVendors() {
   $('#vBody').innerHTML = V.map((r, i) => {
     const own = r.src === 'own', m = r.src === 'mitsu' || own;
     return `<tr data-i="${i}"${own ? ' style="background:#f4f6fa"' : ''}>` +
-      (m ? `<td class="vn ro" data-l="協力業者名">${own ? '<b>自社原価計</b>' : escA(r.name)} <span class="src">見積から</span></td>` : `<td class="vn" data-l="協力業者名"><input data-v="name" list="dl-vendor" value="${escA(r.name)}"></td>`) +
+      (m ? `<td class="vn ro" data-l="協力業者名">${own ? '<b>自社原価計</b>' : escA(r.name)} <span class="src">${own ? '見積＋追加の経費' : '見積から'}</span></td>` : `<td class="vn" data-l="協力業者名"><input data-v="name" list="dl-vendor" value="${escA(r.name)}"></td>`) +
       `<td data-l="工種"><input data-v="koshu" value="${escA(r.koshu)}"></td>` +
       `<td data-l="発注済" style="text-align:center">${own ? '' : `<input type="checkbox" data-v="ordered"${r.ordered ? ' checked' : ''} style="width:auto">`}</td>` +
       (m ? `<td class="ro num" data-l="発注金額（税抜）">${yen(r.amt || 0)}円</td>` : `<td data-l="発注金額（税抜）"><input data-v="amt" inputmode="numeric" class="n" value="${escA(r.amt ?? '')}" style="text-align:right"></td>`) +
@@ -2013,7 +2105,7 @@ async function buildHanshi(a) {
   put('G5', a.no || '', S);
   const dt = parseISO(a.uketsuke);
   put('G6', dt ? dt.getFullYear() : ''); put('J6', dt ? dt.getMonth() + 1 : ''); put('L6', dt ? dt.getDate() : '');
-  put('V6', a.tanto === 'その他' ? a.tantoOther || '' : '', S);
+  put('V6', a.tanto === 'その他' ? a.tantoOther || '' : a.tanto && !CB.tanto[a.tanto] ? a.tanto : '', S);   // 用紙に欄がない人は「その他」＋名前
   put('G7', a.irai || '', S); put('R7', a.iraiTanto || '', S); put('V7', a.iraiTel || '', S);
   put('G8', a.seikyu || '', S);
   put('G9', a.genba || '', S); put('S9', a.kai || '', S); put('U9', a.shitsu || '', S);
@@ -2038,7 +2130,8 @@ async function buildHanshi(a) {
     put('O' + row, r.amt === '' || r.amt == null ? '' : num(r.amt), { fmt: 3, shrink: true, font: VF.O }); put('S' + row, biko, { shrink: true, font: VF.S });
     if (r.ordered) on([CB.ordered[i]]);
   }
-  for (const k of ['kubun', 'tanto', 'shiharai', 'parking']) on(CB[k][a[k]]);
+  for (const k of ['kubun', 'shiharai', 'parking']) on(CB[k][a[k]]);
+  if (a.tanto) on(CB.tanto[a.tanto] || CB.tanto['その他']);
   for (const v of a.naiyo) on(CB.naiyo[v]);
   return { T, sheet, styles, checks };
 }
@@ -2329,7 +2422,7 @@ function saveOrders(noSync) {
   catch (e) { toast('保存できませんでした：' + e.message, true); }
   if (!noSync) schedSync();
 }
-function touchO() { if (curO) curO.updatedAt = Date.now(); clearTimeout(tSaveO); $('#saved').textContent = '保存中…'; tSaveO = setTimeout(saveOrders, 400); }
+function touchO() { if (curO) bump(curO); clearTimeout(tSaveO); $('#saved').textContent = '保存中…'; tSaveO = setTimeout(saveOrders, 400); }
 const ordersOf = (docId, vendor) => orders.filter(o => o.docId === docId && (vendor == null || o.vendor === vendor));
 const sentOrder = (no, vendor) => !!no && orders.some(o => o.ankenNo === no && o.vendor === vendor && o.sentAt);
 /* 見積の外注の行 → 注文書の行（外注金額が数量で割り切れれば単価にする。だめなら「1式」） */
@@ -2440,7 +2533,7 @@ $('#bDelO').onclick = () => {
 /* 半紙の協力業者欄の「発注済」にチェックを入れる */
 function markOrdered(o) {
   const a = ankens.find(x => x.no === o.ankenNo); if (!a) return;
-  if (syncVendors(a)) { a.updatedAt = Date.now(); saveAnkens(); }
+  if (syncVendors(a)) { bump(a); saveAnkens(); }
 }
 /* 書類の形 */
 function orderMeta(o, uke) {
@@ -2503,7 +2596,7 @@ $('#bSendO').onclick = () => runA(async () => {
     '<div class="toolbar" style="margin:8px 0 0"><div class="sp"></div><button id="sCloseO">閉じる</button></div>';
   $('#modal').hidden = false;
   $('#sCloseO').onclick = closeModal;
-  const done = () => { o.sentAt = o.sentAt || Date.now(); o.updatedAt = Date.now(); saveOrders(); markOrdered(o); if (curO === o) updSentO(); };
+  const done = () => { o.sentAt = o.sentAt || Date.now(); bump(o); saveOrders(); markOrdered(o); if (curO === o) updSentO(); };
   if ($('#sLineO')) $('#sLineO').onclick = () => sendLine(files, done);
   if ($('#sOutO')) $('#sOutO').onclick = () => sendOutlook(files, to, subject, $('#sBodyO').value, files[0] && files[0].name.replace(/\.[^.]+$/, ''), done);
   $('#sGoO').onclick = async () => {
@@ -2534,7 +2627,7 @@ function saveInvs(noSync) {
   catch (e) { toast('保存できませんでした：' + e.message, true); }
   if (!noSync) schedSync();
 }
-function touchI() { if (curI) curI.updatedAt = Date.now(); clearTimeout(tSaveI); $('#saved').textContent = '保存中…'; tSaveI = setTimeout(saveInvs, 400); }
+function touchI() { if (curI) bump(curI); clearTimeout(tSaveI); $('#saved').textContent = '保存中…'; tSaveI = setTimeout(saveInvs, 400); }
 const invState = v => v.paidAt ? '入金済み' : v.sentAt ? '送付済み' : '作成中';
 const monthJa = m => { const x = /^(\d{4})-(\d{2})$/.exec(m || ''); return x ? `${+x[1]}年${+x[2]}月` : ''; };
 /* この見積の分が入っている請求書（工事ごと・月まとめの両方） */
@@ -2680,7 +2773,7 @@ function openInv(id) {
 function leaveI() {
   clearTimeout(tSaveI); saveInvs(); curI = null;
   const d = retI && docs.find(x => x.id === retI); retI = null;
-  if (d) openDoc(d.id); else { renderListI(); showView('homeI'); }
+  if (d) openDoc(d.id); else if (retM) openM(); else { renderListI(); showView('homeI'); }
 }
 $('#bBackI').onclick = leaveI;
 function updTitleI() { $('#hTitle').textContent = curI ? `請求書 ${curI.no}　${curI.toName}` : '請求書'; }
@@ -2765,7 +2858,7 @@ $('#bDelI').onclick = () => {
   if (!confirm(`請求書 ${curI.no}（${curI.toName}）を削除します。\n元に戻せません。よろしいですか？`)) return;
   addTomb('inv', curI.id); invs = invs.filter(v => v !== curI); saveInvs(); toast('削除しました');
   curI = null; const d = retI && docs.find(x => x.id === retI); retI = null;
-  if (d) openDoc(d.id); else { renderListI(); showView('homeI'); }
+  if (d) openDoc(d.id); else if (retM) openM(); else { renderListI(); showView('homeI'); }
 };
 
 /* ---------- 書類の形 ---------- */
@@ -2834,7 +2927,7 @@ $('#bSendI').onclick = () => runA(async () => {
     '<div class="toolbar" style="margin:8px 0 0"><div class="sp"></div><button id="sCloseI">閉じる</button></div>';
   $('#modal').hidden = false;
   $('#sCloseI').onclick = closeModal;
-  const done = () => { v.sentAt = v.sentAt || Date.now(); v.updatedAt = Date.now(); saveInvs(); if (curI === v) updSentI(); };
+  const done = () => { v.sentAt = v.sentAt || Date.now(); bump(v); saveInvs(); if (curI === v) updSentI(); };
   if ($('#sLineI')) $('#sLineI').onclick = () => sendLine(files, done);
   if ($('#sOutI')) $('#sOutI').onclick = () => sendOutlook(files, to, subject, $('#sBodyI').value, files[0] && files[0].name.replace(/\.[^.]+$/, ''), done);
   $('#sGoI').onclick = async () => {
@@ -2861,8 +2954,8 @@ var syncSt = Object.assign({ since: 0, pushed: 0, at: 0 }, load(LS_SYNC, {}));
 var tombs = load(LS_TOMB, []), syncing = false, syncAgain = false, tSync = 0, syncErr = '';
 const saveSync = () => { try { localStorage.setItem(LS_SYNC, JSON.stringify(syncSt)); localStorage.setItem(LS_TOMB, JSON.stringify(tombs)); } catch (e) { } };
 function schedSync(ms = 4000) { if (!set.syncUrl) return; clearTimeout(tSync); tSync = setTimeout(() => syncNow(), ms); }
-function addTomb(kind, id) { tombs.push({ kind, id, at: Date.now() }); saveSync(); schedSync(); }
-function pushAll() { if (!set.syncUrl) return; syncSt.pushed = 0; saveSync(); schedSync(500); }
+function addTomb(kind, id) { const x = locOf(kind, id); tombs.push({ kind, id, at: Math.max(Date.now(), ((x && x.updatedAt) || 0) + 1), base: syncBase()[keyOf(kind, id)] || 0 }); saveSync(); schedSync(); }
+function pushAll() { if (!set.syncUrl) return; saveSync(); schedSync(500); }
 const SYNC_RE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
 function showSync(st) {
   const b = $('#bSync'); b.hidden = !set.syncUrl; if (!set.syncUrl) return;
@@ -2876,22 +2969,22 @@ async function syncNow(manual) {
   if (syncing) { syncAgain = true; return; }
   syncing = true; syncAgain = false; clearTimeout(tSync); showSync('busy');
   clearTimeout(tSave); clearTimeout(tSaveA); clearTimeout(tSaveO); clearTimeout(tSaveI); if (cur) saveDocs(true); if (curA) saveAnkens(true); if (curO) saveOrders(true); if (curI) saveInvs(true);
-  const start = Date.now(), pushed = syncSt.pushed || 0;
-  const items = [
-    ...docs.filter(d => (d.updatedAt || 0) > pushed).map(d => ({ kind: 'doc', id: d.id, updatedAt: d.updatedAt || 0, data: d })),
-    ...ankens.filter(a => (a.updatedAt || 0) > pushed && !isEmptyA(a)).map(a => ({ kind: 'anken', id: a.id, updatedAt: a.updatedAt || 0, data: Object.assign({}, a, { files: [] }) })),
-    ...orders.filter(o => (o.updatedAt || 0) > pushed).map(o => ({ kind: 'order', id: o.id, updatedAt: o.updatedAt || 0, data: o })),
-    ...invs.filter(v => (v.updatedAt || 0) > pushed).map(v => ({ kind: 'inv', id: v.id, updatedAt: v.updatedAt || 0, data: v })),
-    ...tombs.filter(t => t.at > pushed).map(t => ({ kind: t.kind, id: t.id, updatedAt: t.at, deleted: true }))];
+  const start = Date.now(), S = syncSt, items = dirtyItems(), sentTombs = tombs.slice();
   try {
     const r = await fetch(set.syncUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'sync', since: syncSt.since || 0, items }) });
     if (!r.ok) throw new Error('返事 ' + r.status);
     const res = await r.json();
     if (!res.ok) throw new Error(res.error || '返事がおかしい');
-    const got = applyRemote(res.items || []);
-    syncSt = { since: res.now, pushed: start, at: Date.now() };
-    tombs = tombs.filter(t => t.at > start); saveSync();
+    if (syncSt !== S) return;   // 途中で同期先が変わった
+    const B = syncBase(), conf = res.conf || [], cs = new Set(conf.map(c => keyOf(c.kind, c.id)));
+    for (const it of items) { const k = keyOf(it.kind, it.id); if (cs.has(k)) continue; if (it.deleted) delete B[k]; else B[k] = it.updatedAt; }
+    tombs = tombs.filter(t => !sentTombs.includes(t));
+    const got = applyRemote(res.items || []); noteBase(res.items || []);
+    takeConf(conf);
+    Object.assign(syncSt, { since: res.now, pushed: start, at: Date.now() }); saveSync();
     syncErr = ''; showSync('ok');
+    if (view === 'homeM') renderM();
+    showConf();
     if (manual || got) toast(got ? `ほかの端末の分を受け取りました（${got}件）` : `同期しました（送った分 ${items.length}件）`);
   } catch (e) {
     syncErr = e.message || String(e); showSync('err');
@@ -2902,7 +2995,7 @@ async function syncNow(manual) {
 }
 /* 受け取った分を入れる。開いている見積・半紙が変わったら画面も直す */
 function applyRemote(items) {
-  let n = 0, chD = false, chA = false, chO = false, chI = false, chW = false;
+  let n = 0, chD = false, chA = false, chO = false, chI = false, chW = false, chE = false, chB = false;
   let woc = null;
   for (const it of items) {
     if (it.kind === 'wo') {   // 作業指示書は控えだけ（半紙の「この案件の書類」に並べる）
@@ -2910,6 +3003,25 @@ function applyRemote(items) {
       if (it.deleted || !it.data) delete woc[it.id];
       else woc[it.id] = { id: it.id, f: { koji: it.data.f.koji || '', workDate: it.data.f.workDate || '', ankenNo: it.data.f.ankenNo || '' } };
       chW = true; continue;
+    }
+    if (it.kind === 'end') {   // 作業終了の日付
+      const loc = ends.find(x => x.id === it.id);
+      if (!it.data || (loc && (loc.updatedAt || 0) >= it.updatedAt)) continue;
+      if (loc) Object.assign(loc, it.data); else ends.push(it.data);
+      n++; chE = true; continue;
+    }
+    if (it.kind === 'cfg') {   // 使う人・会社の共通設定・合言葉
+      const loc = cfgs.find(x => x.id === it.id);
+      if (!it.data || (loc && (loc.updatedAt || 0) >= it.updatedAt)) continue;
+      if (loc) Object.assign(loc, it.data); else cfgs.push(it.data);
+      n++; saveCfgs(true); applyCfg(); continue;
+    }
+    if (it.kind === 'buy') {   // 追加でかかった経費
+      const i = buys.findIndex(x => x.id === it.id), loc = buys[i];
+      if (loc && (loc.updatedAt || 0) >= it.updatedAt) continue;
+      if (!loc && (it.deleted || !it.data || tombs.some(t => t.id === it.id))) continue;
+      if (it.deleted) buys.splice(i, 1); else if (loc) Object.assign(loc, it.data); else buys.push(it.data);
+      n++; chB = true; continue;
     }
     if (it.kind === 'inv') {
       const i = invs.findIndex(x => x.id === it.id), loc = invs[i];
@@ -2950,6 +3062,8 @@ function applyRemote(items) {
   }
   if (chD) saveDocs(true);
   if (chA) saveAnkens(true);
+  if (chB) { saveBuys(true); if (view === 'edit' && cur) updCost(); if (view === 'editA' && curA && syncVendors(curA)) { saveAnkens(true); renderVendors(); } }
+  if (chE) { saveEnds(true); updEndBtn(); if (view === 'home') renderList(); if (view === 'homeA') renderListA(); }
   if (chO) { saveOrders(true); if (view === 'edit' && cur) updTotals(); }
   if (chW) { try { localStorage.setItem(LS_WOC, JSON.stringify(woc)); } catch (e) { } if (view === 'editA' && curA) renderDocsA(); if (view === 'homeA') renderListA(); }
   if (chI) { saveInvs(true); if (view === 'edit' && cur) updTotals(); if (view === 'homeI') renderListI(); }
@@ -2959,6 +3073,487 @@ function applyRemote(items) {
 $('#bSync').onclick = () => syncNow(true);
 setInterval(() => { if (document.visibilityState === 'visible' && set.syncUrl && !syncing) syncNow(); }, 180000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && set.syncUrl) syncNow(); });
+
+/* =====================================================================
+   作業終了と、月ごとのまとめ
+   ・作業終了は案件No.ごとに1つ（終わった日）。見積や半紙とは別に持つので、だれかが編集中でも押せる
+   ・期は10月〜翌年9月（9月決算）。作業終了日の月に入れる
+   ===================================================================== */
+var LS_ENDS = 'mitsumori.ends.v1';
+var ends = load(LS_ENDS, []), retM = false, mSel = '', mKi = 0;
+function saveEnds(noSync) {
+  try { localStorage.setItem(LS_ENDS, JSON.stringify(ends)); } catch (e) { toast('保存できませんでした：' + e.message, true); }
+  if (!noSync) schedSync(500);
+}
+/* 直した時刻と人を付ける（時計がずれた端末でも、必ず前より新しくなる） */
+function bump(x) { x.updatedAt = Math.max(Date.now(), (x.updatedAt || 0) + 1); x.by = (set.myName || '').trim(); }
+function endOf(no) { const e = no && ends.find(x => x.no === no); return e && e.date ? e : null; }
+const mdOf = s => { const d = parseISO(s); return d ? `${d.getMonth() + 1}/${d.getDate()}` : ''; };
+function endPill(no) { const e = endOf(no); return e ? ` <span class="pill end">作業終了 ${mdOf(e.date)}</span>` : ''; }
+/* いまの売上（受注の見積の税抜。見積がなければ半紙の請負金額） */
+function salesNow(no) { const m = mainMitsu(no), a = ankens.find(x => x.no === no); return (m ? calc(m).sub : a ? num(a.ukeoiManual) : 0) || 0; }
+/* 売上は、作業終了を押したときの金額で決まる。取り消すと、また見積に合わせて変わる */
+function setEnd(no, date) {
+  let e = ends.find(x => x.no === no);
+  if (!e) { e = { id: no, no, date: '', updatedAt: 0 }; ends.push(e); }
+  if (!date) e.sales = null; else if (!e.date || e.sales == null) e.sales = salesNow(no) || null;
+  e.date = date; bump(e); saveEnds(); updEndBtn(); if (view === 'edit' && cur) updCost();
+}
+function updEndBtn() {
+  for (const [b, no] of [[$('#bEnd'), cur && cur.ankenNo], [$('#bEndA'), curA && curA.no]]) {
+    const e = endOf(no); b.textContent = e ? `✓ 作業終了 ${dateShort(e.date)}` : '作業終了'; b.classList.toggle('endOn', !!e);
+  }
+}
+function askEnd(no) {
+  if (view === 'edit') { flushBuy(); updCost(); }
+  const e = endOf(no), m = mainMitsu(no), c = caseOf(no), now = salesNow(no), row = (l, v) => `<tr><td>${l}</td><td class="num">${v}</td></tr>`;
+  $('#mbox').innerHTML = `<h2>${e ? '作業終了' : '作業を終了にします'}</h2><div class="setform"><label>案件No.</label><div>${escA(no)}　${escA(c.koji)}</div>` +
+    `<label>作業が終わった日</label><input type="date" id="enDate" value="${e ? e.date : todayISO()}"></div>` +
+    `<div class="inner" style="margin-top:12px"><b>この工事の最終の金額（税抜）</b><table class="sum">${row('売上', yen(c.sales))}${row('原価', yen(c.cost) + (c.buy ? ` <span class="hint">（うち追加の経費 ${yen(c.buy)}）</span>` : ''))}${row('<b>粗利</b>', `<b>${yen(c.rest)}${c.sales ? `（${rateOf(c.rest, c.sales)}）` : ''}</b>`)}</table></div>` +
+    (c.base ? '' : '<p class="msg warn" style="margin:8px 0 0">見積の原価が入っていません。このままだと、粗利が実際より大きく出ます。</p>') +
+    (e && e.sales != null && now !== e.sales ? `<p class="msg warn" style="margin:8px 0 0">いまの見積は ${yen(now)} ですが、売上は作業終了のときの ${yen(e.sales)} で決まっています。いまの金額に変えるときは、作業終了を取り消してから、もう一度押してください。</p>` : '') +
+    `<p class="hint" style="margin:10px 0 0">${e ? '' : '売上はこの金額で決まります。'}あとから経費が出てきたら、見積の画面で足してください。粗利に反映されます。</p>` +
+    (m && m.status !== '受注' ? `<p class="msg warn" style="margin:8px 0 0">見積 ${escA(mitsuNo(m))} の状態が「${escA(m.status)}」のままです。受注した工事なら、見積の画面で「受注」に変えておいてください。</p>` : '') +
+    `<div class="toolbar" style="margin:14px 0 0">${e ? '<button class="danger" id="enOff">作業終了を取り消す</button>' : ''}<div class="sp"></div><button id="enNo">やめる</button><button class="pri" id="enOk">${e ? '日付を直す' : '作業終了にする'}</button></div>`;
+  $('#modal').hidden = false;
+  $('#enNo').onclick = closeModal;
+  if (e) $('#enOff').onclick = () => { setEnd(no, ''); closeModal(); toast('作業終了を取り消しました'); };
+  $('#enOk').onclick = () => { const v = $('#enDate').value; if (!parseISO(v)) return toast('日付を入れてください', true); setEnd(no, v); closeModal(); toast(`作業終了にしました（${dateShort(v)}）`); };
+}
+$('#bEnd').onclick = () => { if (checkAnken(cur).lv === 'err') return toast('先に案件No.を正しく入れてください', true); askEnd(cur.ankenNo); };
+$('#bEndA').onclick = () => { if (checkNoA(curA).lv === 'err') return toast('先に管理番号を正しく入れてください', true); askEnd(curA.no); };
+
+/* ---------- 追加で買ったもの ----------
+   案件No.ごと・1品ずつ別のデータ。見積の版を変えても残り、だれかが見積を編集中でも入れられる */
+var LS_BUYS = 'mitsumori.buys.v1', buys = load(LS_BUYS, []), buyNo = '', buyEd = '';
+function saveBuys(noSync) {
+  try { localStorage.setItem(LS_BUYS, JSON.stringify(buys)); } catch (e) { toast('保存できませんでした：' + e.message, true); }
+  if (!noSync) schedSync();
+}
+const CATS = ['材料費', '工具・消耗品', 'ガソリン代', '高速代', '駐車場代', '宿泊費', 'レンタル代', '産廃処分費', 'その他'];
+$('#byCat').innerHTML = CATS.map(c => `<option>${c}</option>`).join('');
+const catOf = b => CATS.includes(b.cat) ? b.cat : 'その他';
+const buysOf = no => no ? buys.filter(b => b.no === no).sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.createdAt || 0) - (b.createdAt || 0)) : [];
+const buyNet = b => { const n = num(b.amt) || 0; return b.tax === '込' ? Math.round(n * 100 / (100 + (b.rate == null ? 10 : b.rate))) : Math.round(n); };
+const buySum = no => buysOf(no).reduce((s, b) => s + buyNet(b), 0);
+/* 見積の画面の原価・粗利と、買ったものの一覧 */
+function updCost() {
+  if (!cur) return;
+  const c = calc(cur), ok = checkAnken(cur).lv !== 'err'; buyNo = ok ? cur.ankenNo : '';
+  const l = buysOf(buyNo), b = buySum(buyNo), rest = c.sub - c.cost - b;
+  $('#sBuyRow').hidden = !l.length; $('#sBuy').textContent = yen(b); $('#sCost').textContent = yen(c.cost + b);
+  $('#sRest').textContent = yen(rest) + (c.sub ? `（${Math.round(rest / c.sub * 1000) / 10}%）` : '');
+  const en = endOf(buyNo), fix = en && en.sales != null && en.sales !== c.sub, N = $('#sEndNote'); N.hidden = !fix;
+  if (fix) N.textContent = `売上は、作業終了のときの ${yen(en.sales)} で決まっています（粗利 ${yen(en.sales - c.cost - b)}）。`;
+  $('#buyList').innerHTML = !ok ? '<p class="msg warn">先に上の案件No.を入れてください。</p>' : l.map(x =>
+    `<div class="buyRow${x.id === buyEd ? ' on' : ''}"><span>${mdOf(x.date)}</span><span class="pill">${catOf(x)}</span><span class="nm">${escA(x.name)}${x.shop ? ` <span class="hint">${escA(x.shop)}</span>` : ''}</span><span class="num">${yen(buyNet(x))}${x.tax === '込' ? ` <span class="hint">（税込 ${yen(num(x.amt) || 0)}）</span>` : ''}</span>${x.by ? `<span class="hint">${escA(x.by)}</span>` : ''}<button class="sm" data-bed="${escA(x.id)}">直す</button><button class="sm danger" data-bdel="${escA(x.id)}">消す</button></div>`).join('') +
+    (l.length ? `<div class="buyRow"><b class="nm">合計（税抜）</b><b class="num">${yen(b)}</b></div>` : '');
+  $('#byAdd').disabled = !ok;
+  $('#dl-shop').innerHTML = [...new Set(buys.map(x => x.shop).filter(Boolean))].map(n => `<option value="${escA(n)}">`).join('');
+}
+function clearBuy() {
+  buyEd = ''; $('#byDate').value = todayISO(); $('#byCat').value = CATS[0]; for (const k of ['#byName', '#byShop', '#byAmt']) $(k).value = '';
+  $('#byAdd').textContent = '＋ 追加'; $('#byCancel').hidden = true;
+}
+function putBuy() {
+  const old = buys.find(x => x.id === buyEd), x = old || { id: uid(), no: buyNo, createdAt: Date.now(), updatedAt: 0, rate: cur ? calc(cur).rate : 10 };
+  Object.assign(x, { date: $('#byDate').value || todayISO(), cat: $('#byCat').value, name: $('#byName').value.trim(), shop: $('#byShop').value.trim(), amt: String(num($('#byAmt').value)), tax: $('#byTax').value });
+  bump(x); if (!old) buys.push(x); saveBuys(); clearBuy();
+}
+/* 「追加」を押さずに画面を離れたとき、品名と金額が入っていれば残す */
+function flushBuy() { if (buyNo && $('#byName').value.trim() && num($('#byAmt').value) != null) { putBuy(); toast('入れかけの経費を保存しました'); } clearBuy(); }
+function addBuy() {
+  if (!buyNo) return toast('先に案件No.を正しく入れてください', true);
+  if (!$('#byName').value.trim()) { $('#byName').focus(); return toast('内容を入れてください', true); }
+  if (num($('#byAmt').value) == null) { $('#byAmt').focus(); return toast('金額を数字で入れてください', true); }
+  putBuy(); updCost(); $('#byName').focus();
+}
+$('#byAdd').onclick = addBuy;
+$('#byAmt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addBuy(); } });
+$('#byCancel').onclick = () => { clearBuy(); updCost(); };
+$('#buyList').addEventListener('click', e => {
+  const d = e.target.closest('[data-bdel]'), b = e.target.closest('[data-bed]'), x = buys.find(y => y.id === (d ? d.dataset.bdel : b ? b.dataset.bed : '')); if (!x) return;
+  if (d) {
+    if (!confirm(`「${x.name}」を消します。よろしいですか？`)) return;
+    addTomb('buy', x.id); buys = buys.filter(y => y !== x); saveBuys(); if (buyEd === x.id) clearBuy(); return updCost();
+  }
+  buyEd = x.id; $('#byDate').value = x.date; $('#byCat').value = catOf(x); $('#byName').value = x.name; $('#byShop').value = x.shop; $('#byAmt').value = x.amt; $('#byTax').value = x.tax;
+  $('#byAdd').textContent = '直した内容で保存'; $('#byCancel').hidden = false; updCost(); $('#byAmt').focus();
+});
+
+const kiOf = iso => { const d = parseISO(iso); return d ? d.getFullYear() - (d.getMonth() < 9 ? 1 : 0) : 0; };   // 期の始まりの年
+const kiMonths = y => Array.from({ length: 12 }, (_, i) => i < 3 ? `${y}-${10 + i}` : `${y + 1}-${pad2(i - 2)}`);
+/* その案件の請求と入金（税抜）。月まとめの請求書は、その案件の行だけ数える */
+function billOf(no) {
+  const ids = new Set(mitsuOf(no).map(d => d.id)), r = { any: false, sent: 0, paid: 0 };
+  for (const v of invs) {
+    let a = null;
+    if (v.type === 'koji') { if (ids.has(v.docId) || v.ankenNo === no) a = calc(invDoc(v)).sub; }
+    else { const l = v.rows.filter(x => x.docId ? ids.has(x.docId) : x.ankenNo === no); if (l.length) a = l.reduce((s, x) => s + (amtOf(x) || 0), 0); }
+    if (a == null) continue;
+    r.any = true; if (v.sentAt || v.paidAt) r.sent += a; if (v.paidAt) r.paid += a;
+  }
+  return r;
+}
+function caseOf(no) {
+  const a = ankens.find(x => x.no === no), m = mainMitsu(no), c = m && calc(m), b = billOf(no);
+  const en = endOf(no), sales = en && en.sales != null ? en.sales : salesNow(no);
+  const base = m ? c.cost : a ? (a.vendors || []).reduce((s, r) => s + (num(r.amt) || 0), 0) : 0, buy = buySum(no), cost = base + buy;
+  const st = b.sent > 0 && b.paid >= sales ? ['入金済み', 's2'] : b.sent > 0 && b.sent >= sales ? ['入金待ち', 's1'] : b.sent > 0 ? ['一部請求', 's1'] : b.any ? ['請求書 作成中', ''] : ['未請求', ''];
+  return { no, a, m, end: endOf(no), koji: (m && m.kenmei) || (a && a.kojiName) || '（工事名なし）', moto: (m && m.toName) || (a && a.irai) || '', tanto: (a && tantoName(a)) || (m && m.tanto) || '',
+    sales, base, buy, cost, rest: sales - cost, un: Math.max(0, sales - b.sent), wait: b.sent - b.paid, paid: b.paid, st, dbl: mitsuOf(no).filter(d => d.status === '受注').length > 1 };
+}
+const rateOf = (r, s) => s ? `${Math.round(r / s * 1000) / 10}%` : '';
+/* ---------- 管理ページ ----------
+   ・合言葉を知っている人だけが開く。使う人の一覧で「管理」に印のない人には、ボタンも出さない
+   ・データは全員の端末に同じものが入っているので、ふつうに使う範囲で隠すためのもの（完全な鍵ではない）
+   ・合言葉そのものは保存しない。計算した値（元に戻せない）だけを持つ */
+const COMP = [['company', '会社名'], ['zip', '郵便番号'], ['addr', '住所'], ['tel', '電話'], ['fax', 'FAX'], ['invoice', 'インボイス登録番号'], ['kyoka', '建設業許可'], ['gyoshu', '業種'],
+  ['torihiki', '取引方法（はじめの値）'], ['yuko', '有効期限（はじめの値）'], ['taxRate', '消費税率（%）'],
+  ['bank', '振込先（請求書に出ます。例 ○○銀行 ○○支店 普通 口座番号）'], ['bankHolder', '口座名義（例 カ）ディーライズ）'], ['soumuMail', '総務さんのメールアドレス（半紙の送り先）']];
+const DEF_USERS = [['猿田', 1, 1], ['吉本', 1, 1], ['志茂', 1, 0], ['男鹿谷', 1, 1], ['総務', 0, 1]].map(([name, staff, admin]) => ({ name, staff: !!staff, admin: !!admin }));
+var LS_CFG = 'mitsumori.cfg.v1', cfgs = load(LS_CFG, []), LS_ADM = 'mitsumori.adm.v1', admOk = '', gateKey = '', mVend = '';
+function saveCfgs(noSync) {
+  try { localStorage.setItem(LS_CFG, JSON.stringify(cfgs)); } catch (e) { toast('保存できませんでした：' + e.message, true); }
+  if (!noSync) schedSync(500);
+}
+const usersOf = () => (cfgs[0] && cfgs[0].users) || DEF_USERS;
+const meUser = () => usersOf().find(u => u.name === (set.myName || '').trim());
+const passOf = () => (cfgs[0] && cfgs[0].pass) || null;
+const canAdm = () => { const u = meUser(); return !u || u.admin; };
+const admOpen = () => { const p = passOf(); return !!p && canAdm() && (admOk === p.hash || load(LS_ADM, '') === p.hash); };
+function putCfg(v) {
+  let c = cfgs[0]; if (!c) { c = { id: 'main', users: null, company: null, pass: null, updatedAt: 0 }; cfgs.push(c); }
+  Object.assign(c, v); bump(c); saveCfgs(); applyCfg();
+}
+/* 受け取った設定を、この端末に当てる */
+function applyCfg() {
+  const s = usersOf().filter(u => u.staff).map(u => u.name), c = cfgs[0] && cfgs[0].company;
+  STAFF.splice(0, STAFF.length, ...s); SEALERS.splice(0, SEALERS.length, ...s); CHIP_OPTS.tanto.splice(0, CHIP_OPTS.tanto.length, ...s, 'その他');
+  if (c) { for (const [k] of COMP) if (c[k] !== undefined) set[k] = c[k]; saveSet(); }
+  $('#tabs [data-tab="homeM"]').hidden = !canAdm();
+  if (view === 'homeM') renderM();
+}
+async function hashCode2(code, salt) {
+  const enc = s => new TextEncoder().encode(s), k = await crypto.subtle.importKey('raw', enc(code.normalize('NFKC').trim()), 'PBKDF2', false, ['deriveBits']);
+  const b = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc(salt), iterations: 200000 }, k, 256);
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+const PASS_IN = '<label>合言葉（4文字以上）</label><input type="password" id="pw1" autocomplete="new-password"><label>もう一度</label><input type="password" id="pw2" autocomplete="new-password">';
+async function takeNewPass() {
+  const a = $('#pw1').value, b = $('#pw2').value;
+  if (a.trim().length < 4) { toast('4文字以上で決めてください', true); return false; }
+  if (a !== b) { toast('2つの合言葉が違います', true); return false; }
+  const salt = uid() + uid(), hash = await hashCode2(a, salt);
+  putCfg({ pass: { salt, hash } }); admOk = hash; try { localStorage.removeItem(LS_ADM); } catch (e) { }
+  return true;
+}
+function renderGate() {
+  const p = passOf(), first = set.syncUrl && !syncSt.since, me = meUser();
+  const st = !canAdm() ? 'no' : !(set.myName || '').trim() ? 'name' : first ? 'sync' : p ? 'ask' : me ? 'new' : 'wait', key = st + (p ? p.hash : '');
+  if (gateKey === key && $('#admGate').innerHTML) return;   // 入力の途中で消さない
+  gateKey = key;
+  const G = $('#admGate'), box = h => { G.innerHTML = `<div class="card gate"><h2>管理</h2>${h}</div>`; };
+  if (st === 'no') return box('<p>このページは、管理に印のある人だけが見られます。</p>');
+  if (st === 'name') return box('<p>先に、右上の「設定」で「自分の名前」を入れてください。</p>');
+  if (st === 'sync') return box('<p>まだ同期が済んでいません。電波のあるところで、上の ☁ を押してください。</p>');
+  if (st === 'wait') return box('<p>合言葉がまだ決まっていません。管理に印のある人が先に決めてください。</p>');
+  if (st === 'new') {
+    box(`<p>はじめに合言葉を決めてください。管理を見る人だけに教えてください。</p>${PASS_IN}<div class="toolbar"><div class="sp"></div><button class="pri" id="pwOk">この合言葉にする</button></div>`);
+    $('#pwOk').onclick = async () => {
+      const b = $('#pwOk'); b.disabled = true;
+      try {
+        if (set.syncUrl) { await syncNow(); if (syncErr) return toast('同期できないので、いまは決められません。電波を確かめてください', true); if (passOf()) return toast('ほかの人が先に合言葉を決めました。それを入れてください', true); }
+        if (await takeNewPass()) { renderM(); toast('合言葉を決めました'); }
+      } finally { b.disabled = false; }
+    };
+    return;
+  }
+  box('<label>合言葉</label><input type="password" id="pwIn" autocomplete="off"><label style="display:block"><input type="checkbox" id="pwKeep"> この端末では次から聞かない（みんなで使うPCでは印を付けない）</label><div class="toolbar" style="margin-top:12px"><div class="sp"></div><button class="pri" id="pwGo">開く</button></div><p class="hint">忘れたときは、猿田さんに聞いてください。</p>');
+  const go = async () => {
+    const b = $('#pwGo'), q = passOf(); if (b.disabled || !q) return; b.disabled = true;
+    try {
+      const h = await hashCode2($('#pwIn').value, q.salt);
+      if (h !== q.hash) { await new Promise(r => setTimeout(r, 1000)); toast('合言葉が違います', true); $('#pwIn').select(); return; }
+      admOk = h; if ($('#pwKeep').checked) try { localStorage.setItem(LS_ADM, JSON.stringify(h)); } catch (e) { }
+      renderM();
+    } finally { b.disabled = false; }
+  };
+  $('#pwGo').onclick = go; $('#pwIn').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) go(); }; if (view === 'homeM') $('#pwIn').focus();
+}
+$('#bAdmLock').onclick = () => { admOk = ''; try { localStorage.removeItem(LS_ADM); } catch (e) { } renderM(); };
+$('#bAdmPass').onclick = () => {
+  $('#mbox').innerHTML = `<h2>合言葉を変える</h2><p class="hint">変えると、ほかの人の端末でも新しい合言葉を聞かれます。</p><div class="gate" style="margin:0">${PASS_IN}</div><div class="toolbar" style="margin:14px 0 0"><div class="sp"></div><button id="pcNo">やめる</button><button class="pri" id="pcOk">変える</button></div>`;
+  $('#modal').hidden = false; $('#pcNo').onclick = closeModal;
+  $('#pcOk').onclick = async () => { if (await takeNewPass()) { closeModal(); toast('合言葉を変えました'); } };
+};
+$('#bAdmUsers').onclick = () => {
+  const row = u => `<div class="urow"><input data-un value="${escA(u.name)}" placeholder="名前"><label><input type="checkbox" data-us${u.staff ? ' checked' : ''}> 担当者・印鑑</label><label><input type="checkbox" data-ua${u.admin ? ' checked' : ''}> 管理</label><button class="sm danger" data-ud>外す</button></div>`;
+  $('#mbox').innerHTML = `<h2>使う人</h2><p class="hint">「担当者・印鑑」＝半紙の担当者と、印鑑の選択肢に出ます。「管理」＝このページを開けます（合言葉も教えてください）。</p><div id="uList">${usersOf().map(row).join('')}</div>` +
+    '<div class="addrow"><button id="uAdd">＋ 人を足す</button></div><p class="hint">外しても、今までの書類の名前や印は変わりません。やめた人には同期のURLも残るので、URLを作り直すと安心です。</p><div class="toolbar" style="margin:14px 0 0"><div class="sp"></div><button id="uNo">やめる</button><button class="pri" id="uOk">保存する</button></div>';
+  $('#modal').hidden = false; $('#uNo').onclick = closeModal;
+  $('#uAdd').onclick = () => { $('#uList').insertAdjacentHTML('beforeend', row({ name: '', staff: true, admin: false })); $('#uList').lastElementChild.querySelector('input').focus(); };
+  $('#uList').onclick = e => { const b = e.target.closest('[data-ud]'); if (b) b.parentElement.remove(); };
+  $('#uOk').onclick = () => {
+    const l = $$('#uList .urow').map(r => ({ name: r.querySelector('[data-un]').value.trim(), staff: r.querySelector('[data-us]').checked, admin: r.querySelector('[data-ua]').checked })).filter(u => u.name);
+    if (new Set(l.map(u => u.name)).size !== l.length) return toast('同じ名前が2つあります', true);
+    const me = l.find(u => u.name === (set.myName || '').trim());
+    if (!me || !me.admin) return toast('自分の「管理」の印は外せません。ほかの人に外してもらってください', true);
+    putCfg({ users: l }); closeModal(); toast('保存しました');
+  };
+};
+$('#bAdmComp').onclick = () => {
+  $('#mbox').innerHTML = `<h2>会社の共通設定</h2><p class="hint">保存すると、全員の端末の見積書・注文書・請求書に、この内容が使われます。</p><div class="setform">${COMP.map(([k, l]) => `<label>${l}</label><input data-c="${k}" value="${escA(set[k] ?? '')}">`).join('')}</div>` +
+    '<div class="toolbar" style="margin:14px 0 0"><div class="sp"></div><button id="ccNo">やめる</button><button class="pri" id="ccOk">保存する</button></div>';
+  $('#modal').hidden = false; $('#ccNo').onclick = closeModal;
+  $('#ccOk').onclick = () => { const c = {}; for (const el of $$('[data-c]')) c[el.dataset.c] = el.dataset.c === 'taxRate' ? (num(el.value) || 10) : el.value.trim(); putCfg({ company: c }); closeModal(); toast('保存しました。ほかの人の端末にも届きます'); };
+};
+
+const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; };
+/* 受注した日（案件ごとに、受注の見積でいちばん早い日。前からある見積で入っていないものは見積日） */
+function juchuOf(no) {
+  const l = mitsuOf(no).filter(d => d.status === '受注'); if (!l.length) return null;
+  const s = l.map(d => d.juchuDate).filter(Boolean).sort()[0];
+  return { date: s || mainMitsu(no).date || '', est: !s };
+}
+/* 協業への支払：注文書があればその金額と支払条件、なければ見積の外注金額 */
+function payables(nos) {
+  const out = [];
+  for (const no of nos) {
+    const m = mainMitsu(no), a = ankens.find(x => x.no === no), e = endOf(no), by = new Map();
+    if (m) for (const [k, v] of calc(m).vend) if (v.amt) by.set(k, v.amt);
+    if (!m && a) for (const r of a.vendors || []) if (r.src !== 'own' && r.name && num(r.amt)) by.set(r.name.trim(), num(r.amt));
+    const os = orders.filter(o => o.ankenNo === no); for (const o of os) if (!by.has(o.vendor)) by.set(o.vendor, 0);
+    for (const [name, est] of by) {
+      const mine = os.filter(o => o.vendor === name), koji = (m && m.kenmei) || (a && a.kojiName) || '';
+      const put = (amt, pay) => { if (!amt) return; const ym = e ? e.date.slice(0, 7) : '', n = pay === '40' ? 2 : pay === '25' ? 1 : 0; const pm = ym && n ? addMonth(ym, n) : ''; out.push({ name, no, koji, amt, pay, month: pm || (e ? 'noterm' : 'going'), when: pm ? `${dateShort(pm + (n === 2 ? '-10' : '-25'))}` : e ? '支払条件が未入力' : '進行中（作業終了で決まります）' }); };
+      if (mine.length) for (const o of mine) put(calc({ rows: o.rows }).sub, o.pay); else put(est, '');
+    }
+  }
+  return out;
+}
+function openM() { retM = false; renderM(); showView('homeM'); if ($('#pwIn')) $('#pwIn').focus(); }
+function renderM() {
+  const open = admOpen(); $('#admGate').hidden = open; $('#admBody').hidden = !open;
+  if (!open) { for (const k of ['#mMonths', '#mCases', '#mGoing', '#mUnpaid', '#mVends', '#mVendDet', '#mCats']) $(k).innerHTML = ''; return renderGate(); }
+  $('#admGate').innerHTML = ''; gateKey = '';
+  const done = ends.filter(e => e.date).map(e => caseOf(e.no)), nowKi = kiOf(todayISO());
+  const wonNos = [...new Set(docs.filter(d => d.status === '受注' && d.ankenNo).map(d => d.ankenNo))].sort(), won = wonNos.map(no => ({ no, amt: caseOf(no).sales, ...juchuOf(no) }));
+  const pays = payables([...new Set([...wonNos, ...done.map(c => c.no)])]);
+  const kis = [...new Set([nowKi, mKi || nowKi, ...done.map(c => c.end.date), ...won.map(w => w.date), ...buys.map(b => b.date), ...pays.map(p => /^\d/.test(p.month) ? p.month + '-01' : '')].map(x => typeof x === 'number' ? x : kiOf(x)))].filter(Boolean).sort((a, b) => b - a);
+  if (!mKi) mKi = nowKi;
+  $('#fKi').innerHTML = kis.map(y => `<option value="${y}"${y === mKi ? ' selected' : ''}>${y + 1}年9月期（${y}年10月〜${y + 1}年9月）</option>`).join('');
+  const months = kiMonths(mKi), thisM = todayISO().slice(0, 7);
+  if (!months.includes(mSel)) mSel = months.includes(thisM) ? thisM : months[0];
+  const add = l => l.reduce((s, x) => s + x, 0);
+  const sum = l => l.reduce((t, c) => { for (const k of ['sales', 'cost', 'rest', 'un', 'wait', 'paid']) t[k] += c[k]; t.n++; return t; }, { n: 0, sales: 0, cost: 0, rest: 0, un: 0, wait: 0, paid: 0 });
+  const cells = (t, w) => `<td class="num">${yen(w)}</td><td class="num">${t.n}</td><td class="num">${yen(t.sales)}</td><td class="num">${yen(t.cost)}</td><td class="num">${yen(t.rest)}</td><td class="num">${rateOf(t.rest, t.sales)}</td><td class="num">${yen(t.un)}</td><td class="num">${yen(t.wait)}</td><td class="num">${yen(t.paid)}</td>`;
+  const inM = m => done.filter(c => c.end.date.slice(0, 7) === m), wonIn = m => add(won.filter(w => w.date.slice(0, 7) === m).map(w => w.amt)), all = done.filter(c => kiOf(c.end.date) === mKi), wonKi = won.filter(w => kiOf(w.date) === mKi);
+  $('#mMonths').innerHTML = months.map(m => { const t = sum(inM(m)), w = wonIn(m); return `<tr data-m="${m}" class="${m === mSel ? 'on' : ''}${t.n || w ? '' : ' zero'}"><td>${monthJa(m)}</td>${cells(t, w)}</tr>`; }).join('') + `<tr class="tot"><td>1期の合計</td>${cells(sum(all), add(wonKi.map(w => w.amt)))}</tr>`;
+  const nc = all.filter(c => !c.base).length, ne = wonKi.filter(w => w.est).length;
+  $('#mNote').innerHTML = [nc ? `見積の原価が入っていない案件が${nc}件あります。その分、粗利が実際より大きく出ています。` : '', ne ? `「受注した日」が入っていない見積が${ne}件あります。見積日の月で数えています。` : ''].filter(Boolean).join('<br>'); $('#mNote').hidden = !$('#mNote').innerHTML;
+  const table = (l, end) => l.length ? `<table class="mt"><thead><tr><th>案件No.</th>${end ? '<th>終了日</th>' : ''}<th>工事名</th><th>元請け</th><th>担当</th><th class="num">売上</th><th class="num">原価</th><th class="num">粗利</th><th class="num">粗利率</th><th>請求・入金</th></tr></thead><tbody>` +
+    l.map(c => `<tr data-no="${escA(c.no)}"><td>${escA(c.no)}</td>${end ? `<td>${mdOf(c.end.date)}</td>` : ''}<td class="w">${escA(c.koji)}${c.dbl ? '<br><span class="msg warn">受注の見積が2つ以上あります。いちばん新しい版の金額だけ数えています</span>' : ''}</td><td>${escA(c.moto)}</td><td>${escA(c.tanto)}</td>` +
+      `<td class="num">${c.sales ? yen(c.sales) : '未入力'}</td><td class="num">${c.base ? yen(c.cost) : c.buy ? yen(c.cost) + '<br><span class="msg warn">見積の原価が未入力</span>' : '未入力'}${c.base && c.buy ? `<br><span class="hint">うち追加 ${yen(c.buy)}</span>` : ''}</td><td class="num">${yen(c.rest)}</td><td class="num">${rateOf(c.rest, c.sales)}</td><td><span class="pill ${c.st[1]}">${c.st[0]}</span></td></tr>`).join('') + '</tbody></table>' : '';
+  const sel = inM(mSel).sort((a, b) => a.end.date.localeCompare(b.end.date) || a.no.localeCompare(b.no));
+  $('#mTitle').textContent = `${monthJa(mSel)}に終わった案件（${sel.length}件）`;
+  $('#mCases').innerHTML = table(sel, true) || '<p class="hint">この月に作業終了にした案件はありません。</p>';
+  const going = wonNos.filter(no => !endOf(no)).map(caseOf);
+  $('#mGoTitle').textContent = `受注残（受注して、まだ終わっていない工事　${going.length}件・${yen(sum(going).sales)}）`;
+  $('#mGoing').innerHTML = table(going, false) || '<p class="hint">進行中の案件はありません。</p>';
+  /* 未請求・未入金（期に関係なく、いま残っているもの全部） */
+  const un = done.filter(c => c.un > 0).sort((a, b) => a.end.date.localeCompare(b.end.date)), wait = invs.filter(v => v.sentAt && !v.paidAt).map(v => ({ v, amt: calc(invDoc(v)).total })).sort((a, b) => a.v.sentAt - b.v.sentAt);
+  const days = t => Math.max(0, Math.floor((Date.now() - t) / 864e5));
+  $('#mUnpaid').innerHTML = (un.length ? `<p style="margin:0 0 4px"><b>まだ請求していない　${un.length}件・${yen(add(un.map(c => c.un)))}（税抜）</b></p><table class="mt"><thead><tr><th>案件No.</th><th>工事名</th><th>元請け</th><th>作業終了日</th><th class="num">残り（税抜）</th></tr></thead><tbody>` +
+    un.map(c => `<tr data-no="${escA(c.no)}"><td>${escA(c.no)}</td><td class="w">${escA(c.koji)}</td><td>${escA(c.moto)}</td><td>${dateShort(c.end.date)}</td><td class="num">${yen(c.un)}</td></tr>`).join('') + '</tbody></table>' : '<p class="hint" style="margin:0">作業が終わって、まだ請求していないものはありません。</p>') +
+    (wait.length ? `<p style="margin:14px 0 4px"><b>入金待ち　${wait.length}件・${yen(add(wait.map(x => x.amt)))}（税込）</b></p><table class="mt"><thead><tr><th>請求No.</th><th>宛先</th><th>支払条件</th><th>送った日</th><th class="num">日数</th><th class="num">請求額（税込）</th></tr></thead><tbody>` +
+    wait.map(({ v, amt }) => `<tr data-inv="${escA(v.id)}"><td>${escA(v.no)}</td><td class="w">${escA(v.toName)}</td><td>${escA(v.shiharai || '')}</td><td>${new Date(v.sentAt).toLocaleDateString('ja-JP')}</td><td class="num">${days(v.sentAt)}日</td><td class="num">${yen(amt)}</td></tr>`).join('') + '</tbody></table>' : '<p class="hint" style="margin:8px 0 0">入金待ちの請求書はありません。</p>');
+  /* 会社や項目 × 月 の表 */
+  const grid = (head, rows, extra) => `<table class="mt wide"><thead><tr><th>${head}</th>${months.map(m => `<th class="num">${+m.slice(5)}月</th>`).join('')}<th class="num">1期の合計</th>${extra.map(x => `<th class="num">${x[1]}</th>`).join('')}</tr></thead><tbody>` +
+    [...rows, { name: '合計', tot: 1, l: rows.flatMap(r => r.l) }].map(r => { const v = m => add(r.l.filter(x => x.month === m).map(x => x.amt)), c = n => `<td class="num">${n ? yen(n) : ''}</td>`; return `<tr class="${r.tot ? 'tot' : r.on ? 'on' : ''}"${r.vd ? ` data-vd="${escA(r.name)}"` : ''}><td>${escA(r.name)}</td>${months.map(m => c(v(m))).join('')}${c(add(months.map(v)))}${extra.map(x => c(v(x[0]))).join('')}</tr>`; }).join('') + '</tbody></table>';
+  const show = pays.filter(p => months.includes(p.month) || p.month === 'going' || p.month === 'noterm'), names = [...new Set(show.map(p => p.name))].sort((a, b) => a.localeCompare(b, 'ja'));
+  $('#mVends').innerHTML = names.length ? grid('支払う月', names.map(n => ({ name: n, vd: 1, on: n === mVend, l: show.filter(p => p.name === n) })), [['going', '進行中'], ['noterm', '条件が未入力']]) : '<p class="hint">この期に、協業への支払はありません。</p>';
+  const det = show.filter(p => p.name === mVend);
+  $('#mVendDet').innerHTML = det.length ? `<p style="margin:14px 0 4px"><b>${escA(mVend)} の内訳</b></p><table class="mt"><thead><tr><th>案件No.</th><th>工事名</th><th>支払う日</th><th class="num">金額（税抜）</th></tr></thead><tbody>` + det.map(p => `<tr data-no="${escA(p.no)}"><td>${escA(p.no)}</td><td class="w">${escA(p.koji)}</td><td>${p.when}</td><td class="num">${yen(p.amt)}</td></tr>`).join('') + '</tbody></table>' : '';
+  const bl = buys.map(b => ({ cat: catOf(b), month: (b.date || '').slice(0, 7), amt: buyNet(b) })).filter(b => months.includes(b.month));
+  $('#mCats').innerHTML = bl.length ? grid('項目', CATS.filter(c => bl.some(b => b.cat === c)).map(c => ({ name: c, l: bl.filter(b => b.cat === c) })), []) : '<p class="hint">この期に入れた経費はありません。</p>';
+}
+$('#fKi').onchange = e => { mKi = +e.target.value; mSel = ''; renderM(); };
+$('#homeM').addEventListener('click', e => {
+  const m = e.target.closest('tr[data-m]'); if (m) { mSel = m.dataset.m; renderM(); return; }
+  const vd = e.target.closest('tr[data-vd]'); if (vd) { mVend = mVend === vd.dataset.vd ? '' : vd.dataset.vd; renderM(); return; }
+  const iv = e.target.closest('tr[data-inv]'); if (iv) { retM = true; retI = null; openInv(iv.dataset.inv); return; }
+  const tr = e.target.closest('tr[data-no]'); if (!tr) return;
+  const c = caseOf(tr.dataset.no); if (!c.a && !c.m) return toast('この案件No.の半紙も見積も、この端末にありません', true);
+  retM = true; if (c.m) { retAnken = null; openDoc(c.m.id); } else openAnken(c.a.id);
+});
+
+/* =====================================================================
+   何人かで使う：編集中の表示と、直しのぶつかりのお知らせ
+   ・見積・半紙・注文書・請求書を開くと、Googleに「編集中」の札を立てる。ほかの人が立てていたら見るだけ
+   ・10分さわらなければ札を外して、見るだけに戻す
+   ・電波がないときは札を確かめられないので、送るときに前の版（base）とくらべ、違っていたらどちらを残すか聞く
+   ===================================================================== */
+const KIND_ARR = { doc: () => docs, anken: () => ankens, order: () => orders, inv: () => invs, end: () => ends, buy: () => buys, cfg: () => cfgs };
+const keyOf = (kind, id) => kind + '|' + id;
+function locOf(kind, id) { return KIND_ARR[kind] ? KIND_ARR[kind]().find(x => x.id === id) : null; }
+/* base：Googleにある版の時刻。端末の版と同じなら、送るものはない */
+function syncBase() {
+  if (!syncSt.base) {
+    syncSt.base = {};
+    if (syncSt.since) for (const k of Object.keys(KIND_ARR)) for (const x of KIND_ARR[k]()) if ((x.updatedAt || 0) <= (syncSt.pushed || 0)) syncSt.base[keyOf(k, x.id)] = x.updatedAt || 0;
+  }
+  if (!syncSt.conf) syncSt.conf = {};
+  return syncSt.base;
+}
+function dirtyItems() {
+  const B = syncBase(), out = [];
+  for (const kind of Object.keys(KIND_ARR)) for (const x of KIND_ARR[kind]()) {
+    const k = keyOf(kind, x.id), u = x.updatedAt || 0;
+    if (B[k] === u || syncSt.conf[k] || (kind === 'anken' && isEmptyA(x))) continue;
+    out.push({ kind, id: x.id, updatedAt: u, base: B[k] || 0, data: kind === 'anken' ? Object.assign({}, x, { files: [] }) : x });
+  }
+  for (const t of tombs) out.push({ kind: t.kind, id: t.id, updatedAt: t.at, base: t.base || 0, deleted: true });
+  return out;
+}
+function noteBase(items) {
+  const B = syncBase();
+  for (const it of items) {
+    const k = keyOf(it.kind, it.id), x = locOf(it.kind, it.id);
+    if (it.deleted) { if (!x) delete B[k]; } else if (x && (x.updatedAt || 0) === it.updatedAt) B[k] = it.updatedAt;
+  }
+}
+/* ぶつかった分 */
+function takeConf(list) {
+  for (const c of list) {
+    const k = keyOf(c.kind, c.id);
+    if (locOf(c.kind, c.id)) { syncSt.conf[k] = c; continue; }
+    if (c.deleted) continue;
+    applyRemote([c]); noteBase([c]);   // こちらで消したが、ほかの人が直していた
+    toast('ほかの人が直していたので、削除を取りやめて元に戻しました', true);
+  }
+}
+const KIND_JA = { doc: '見積', anken: '半紙', order: '注文書', inv: '請求書', end: '作業終了の日付', buy: '追加でかかった経費', cfg: '管理の設定' };
+const nameOf = (kind, x) => kind === 'doc' ? `見積 ${mitsuNo(x)}　${x.kenmei || ''}` : kind === 'anken' ? `半紙 ${x.no || ''}　${x.kojiName || ''}` : kind === 'end' ? `作業終了の日付 ${x.no}` : kind === 'cfg' ? '管理の設定（使う人・会社の情報・合言葉）' : kind === 'buy' ? `追加でかかった経費 ${x.no}　${x.name}` : `${KIND_JA[kind]} ${x.no}　${x.kenmei || ''}`;
+function showConf() {
+  syncBase(); const k = Object.keys(syncSt.conf)[0]; if (!k || !$('#modal').hidden) return;
+  const c = syncSt.conf[k], x = locOf(c.kind, c.id);
+  if (!x) { delete syncSt.conf[k]; saveSync(); return showConf(); }
+  const who = c.data && c.data.by ? c.data.by + 'さん' : 'ほかの人', t = n => new Date(n).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  $('#mbox').innerHTML = `<h2>${who}も、これを${c.deleted ? '削除' : '直'}しています</h2><p style="margin:0 0 8px"><b>${escA(nameOf(c.kind, x))}</b></p>` +
+    `<p style="margin:0 0 12px">${who}：${t(c.updatedAt)}に${c.deleted ? '削除' : '直しました'}<br>自分：${t(x.updatedAt)}に直しました</p><p class="hint">まだどちらも消えていません。どちらを残すか選んでください。</p>` +
+    `<div class="toolbar" style="margin:12px 0 0"><button id="cfT">${who}の${c.deleted ? '削除に合わせる' : '分を残す'}</button><button id="cfM">自分の分を残す</button>${c.kind === 'doc' && !c.deleted ? '<button class="pri" id="cfB">両方残す（自分の分は次の版にする）</button>' : ''}</div>`;
+  $('#modal').hidden = false;
+  const fin = () => { delete syncSt.conf[k]; saveSync(); closeModal(); if (view === 'home') renderList(); if (view === 'homeA') renderListA(); if (view === 'homeI') renderListI(); if (view === 'homeM') renderM(); if (view === 'edit' && cur) updCost(); syncNow(); };
+  const theirs = () => { x.updatedAt = 0; applyRemote([c]); noteBase([c]); };
+  $('#cfT').onclick = () => { theirs(); fin(); };
+  $('#cfM').onclick = () => { x.updatedAt = Math.max(x.updatedAt, c.updatedAt); bump(x); syncSt.base[k] = c.updatedAt; ({ doc: saveDocs, anken: saveAnkens, order: saveOrders, inv: saveInvs, end: saveEnds, buy: saveBuys, cfg: saveCfgs })[c.kind](true); fin(); };
+  if ($('#cfB')) $('#cfB').onclick = () => {
+    const y = JSON.parse(JSON.stringify(x)); y.id = uid(); y.eda = nextEda(y.ankenNo, ''); bump(y);
+    theirs(); docs.push(y); saveDocs(true); fin(); toast(`自分の分を「版 ${y.eda}」にしました`);
+  };
+}
+
+/* ---------- 編集中の札 ---------- */
+var LS_DEV = 'mitsumori.dev.v1', DEV = load(LS_DEV, '');
+if (!DEV) { DEV = uid() + uid(); try { localStorage.setItem(LS_DEV, JSON.stringify(DEV)); } catch (e) { } }
+var LK = { key: '', st: 'none' }, lastAct = Date.now(), lockOff = false, IDLE_MS = 10 * 60 * 1000;
+async function lockCall(me, op) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 12000);
+  try {
+    // since を先の時刻にしておく：古い同期プログラムだと、ふつうの同期として扱われるため
+    const r = await fetch(set.syncUrl, { method: 'POST', signal: c.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'lock', op, kind: me.kind, id: me.id, tk: me.tk, dev: DEV, by: (set.myName || '').trim(), have: syncBase()[me.key] || 0, since: 9e15 }) });
+    const j = await r.json(); if (!j.ok) throw new Error(j.error || '返事がおかしい');
+    return j;
+  } finally { clearTimeout(t); }
+}
+function lockTarget() {
+  if (view === 'edit' && cur) return ['doc', cur.id];
+  if (view === 'editA' && curA) return ['anken', curA.id];
+  if (view === 'editO' && curO) return ['order', curO.id];
+  if (view === 'editI' && curI) return ['inv', curI.id];
+  return null;
+}
+/* 画面が変わるたびに呼ぶ */
+function lockView() {
+  const t = lockTarget(), k = t ? keyOf(t[0], t[1]) : '';
+  if (k === LK.key) return paintLock();
+  const old = LK; LK = { key: k, kind: t && t[0], id: t && t[1], st: 'none', by: '', tk: '', renew: 0, peek: 0 };
+  if (old.st === 'mine') dropLock(old);
+  if (k && set.syncUrl && !lockOff) takeLock(); else paintLock();
+}
+/* 札を立てる。確かめている間は見るだけ（作ったばかりでまだ送っていないものは、だれも開けないので待たない） */
+async function takeLock(keep) {
+  const me = LK; me.ro = !keep && !!syncBase()[me.key]; me.st = 'wait'; me.tk = uid(); if (!keep) lastAct = Date.now(); paintLock();
+  let r; try { r = await lockCall(me, 'take'); }
+  catch (e) { if (LK === me) { me.st = 'off'; me.renew = Date.now(); paintLock(); } return; }
+  if (LK !== me) { if (r.got) lockCall(me, 'drop').catch(() => { }); return; }
+  if (!r.lock) { lockOff = true; me.st = 'none'; return paintLock(); }
+  gotLatest(r.item);
+  if (LK !== me) { if (r.got) lockCall(me, 'drop').catch(() => { }); return; }
+  me.st = r.got ? 'mine' : 'other'; me.by = r.by || ''; me.renew = me.peek = Date.now(); paintLock();
+}
+/* 札の返事に付いてきた新しい版。こちらに送っていない直しがあれば、同期にまかせる（ぶつかれば聞く） */
+function gotLatest(it) {
+  if (!it) return;
+  const x = locOf(it.kind, it.id);
+  if (x && (x.updatedAt || 0) !== syncBase()[keyOf(it.kind, it.id)]) { syncNow(); return; }
+  applyRemote([it]); noteBase([it]); saveSync();
+}
+/* 札を外す。先に直した分を送ってから（送れなかったら外さない。時間がたてば自然に外れる） */
+async function dropLock(o) {
+  const me = Object.assign({}, o);
+  try {
+    for (let i = 0; i < 150 && syncing; i++) await new Promise(r => setTimeout(r, 200));
+    await syncNow(); if (syncErr) return;
+    await lockCall(me, 'drop');
+  } catch (e) { }
+}
+async function lockTick() {
+  const me = LK, now = Date.now(), vis = document.visibilityState === 'visible';
+  if (set.syncUrl && vis) showConf();
+  if (!me.key || !set.syncUrl || lockOff || me.busy) return;
+  if (me.st === 'mine' && now - lastAct > IDLE_MS) { me.st = 'idle'; saveAll(); paintLock(); dropLock(me); return; }
+  if (me.st === 'off' && vis && now - me.renew > 60000) return takeLock(true);
+  const renew = me.st === 'mine' && lastAct > me.renew && now - me.renew > 60000, peek = me.st === 'other' && vis && now - me.peek > 25000;
+  if (!renew && !peek) return;
+  me.busy = true;
+  try {
+    const r = await lockCall(me, renew ? 'take' : 'peek'); if (LK !== me) return;
+    gotLatest(r.item); if (LK !== me) return;
+    if (renew && me.st === 'mine') { if (r.got) me.renew = now; else { me.st = 'other'; me.by = r.by || ''; me.peek = now; } }
+    if (peek) { me.peek = Date.now(); me.by = r.by || ''; if (!r.held) me.st = 'free'; }
+    paintLock();
+  } catch (e) { me.peek = Date.now(); } finally { me.busy = false; }
+}
+setInterval(lockTick, 15000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') lockTick(); });
+for (const ev of ['input', 'pointerdown', 'keydown']) document.addEventListener(ev, () => { if (LK.st === 'mine' && Date.now() - lastAct > IDLE_MS) lockTick(); else lastAct = Date.now(); }, true);
+/* 画面を閉じるとき：直した分を送って札を外す */
+window.addEventListener('pagehide', () => {
+  if (LK.st !== 'mine' || !set.syncUrl || !navigator.sendBeacon) return;
+  navigator.sendBeacon(set.syncUrl, new Blob([JSON.stringify({ action: 'sync', since: 9e15, items: dirtyItems(), drop: { kind: LK.kind, id: LK.id, tk: LK.tk } })], { type: 'text/plain;charset=utf-8' }));
+});
+window.addEventListener('pageshow', e => { if (e.persisted && LK.st === 'mine') takeLock(); });
+
+const RO_CARDS = '#edit .grid2>.card:first-child,#edit>.card,#hanshiForm,#editO .card,#editI .card', RO_BTNS = '#bDel,#bDelA,#bDelO,#bDelI,#bSendA,#bSendO,#bSendI,#bAddFile,#bCam';
+function paintLock() {
+  const s = LK.st, ro = s === 'other' || s === 'free' || s === 'idle' || (s === 'wait' && LK.ro), b = $('#lockBar');
+  $$(RO_CARDS).forEach(el => { el.inert = ro; }); $$(RO_BTNS).forEach(el => { el.disabled = ro; }); $('#dFiles').classList.toggle('ro', ro);
+  const who = escA(LK.by || '名前が未設定の人') + (LK.by === '総務' ? '' : LK.by ? 'さん' : '') + (LK.by && LK.by === (set.myName || '').trim() ? '（自分の別の端末）' : '');
+  const v = !LK.key ? null
+    : s === 'wait' && LK.ro ? ['info', 'ほかの人が編集中でないか確かめています…']
+    : s === 'other' ? ['', `<b>${who}が編集中です。</b>いまは見るだけです。`, 'もう一度確かめる']
+    : s === 'free' ? ['info', 'ほかの人の編集が終わりました。', '編集する']
+    : s === 'idle' ? ['info', '10分さわらなかったので、編集を終わりました。入力した分は保存してあります。', '編集を続ける']
+    : s === 'off' ? ['', '同期先につながらないので、ほかの人が編集中か確かめられません。入力はできます。']
+    : s === 'mine' && !(set.myName || '').trim() ? ['info', '「設定」で自分の名前を入れると、ほかの人に「○○さんが編集中」と出ます。'] : null;
+  b.hidden = !v; if (!v) { b.innerHTML = ''; return; }
+  b.style.top = $('.bar').offsetHeight + 'px'; b.className = v[0]; b.innerHTML = `<span>${v[1]}</span>` + (v[2] ? `<button class="sm" id="lkGo">${v[2]}</button>` : '');
+  if (v[2]) $('#lkGo').onclick = () => takeLock();
+}
+
 
 /* ================= 起動 ================= */
 const saveAll = () => { clearTimeout(tSave); clearTimeout(tSaveA); clearTimeout(tSaveO); clearTimeout(tSaveI); if (cur) saveDocs(); if (curA) saveAnkens(); if (curO) saveOrders(); if (curI) saveInvs(); };
@@ -2970,7 +3565,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('pagehide', saveAll);
 if (IS_MOBILE) $('#bFolderA').hidden = true; else $('#bCam').hidden = true;
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-refreshLists(); renderList(); renderListA(); showView('homeA');
+applyCfg(); refreshLists(); renderList(); renderListA(); showView('homeA'); showConf();
 showSync(syncSt.at ? 'ok' : ''); if (set.syncUrl) syncNow();
 // 作業指示書アプリなどから「?anken=番号」で来たときは、その半紙を開く
 (() => {
