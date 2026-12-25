@@ -354,7 +354,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
       <input type="file" id="fAtt" multiple hidden>
       <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
       <div id="dFiles"></div>
-      <p class="hint">資料は自分の管理用です。総務さんへは送りません。資料はこの端末の中に保存されます。</p>
+      <p class="hint">「総務へ送る」のメールには付きません。同期していれば、ほかの人の端末でも見られます（1つ10MBまで）。</p>
     </div>
   </div>
 </main>
@@ -1819,7 +1819,7 @@ function woOf(no) {
   return [...by.values()].filter(d => d.f && toHalf(d.f.ankenNo || '').replace(/\D/g, '') === no);
 }
 
-/* ---------- 資料（端末の中のIndexedDBに保存） ---------- */
+/* ---------- 資料（端末の中のIndexedDBに保存。同期していれば、Googleドライブにも預けて全員で見る） ---------- */
 let _fdb = null;
 function fdb() {
   return _fdb || (_fdb = new Promise((res, rej) => {
@@ -1854,7 +1854,7 @@ async function addFiles(list, camera) {
       }
       if (camera) { const d = new Date(); name = `写真_${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}.jpg`; }
       const buf = await blob.arrayBuffer(), id = uid();
-      await fput({ id, ankenId: a.id, type, buf });
+      await fput({ id, ankenId: a.id, type, buf }); fHave.add(id);
       a.files.push({ id, name, type, size: buf.byteLength, addedAt: Date.now() }); n++;
     } catch (e) { toast(`「${f.name}」を保存できませんでした：${e.message}`, true); }
   }
@@ -1862,8 +1862,19 @@ async function addFiles(list, camera) {
 }
 async function openFile(meta) {
   let rec; try { rec = await fget(meta.id); } catch (e) { }
-  if (!rec) return toast('この資料の中身がこの端末にありません（別の端末で添付したものです）', true);
-  const blob = new Blob([rec.buf], { type: meta.type }), url = URL.createObjectURL(blob);
+  if (!rec) {
+    if (!set.syncUrl) return toast('この資料の中身がこの端末にありません（別の端末で添付したものです）', true);
+    if (meta.size > SHARE_MAX) return toast('10MBを超える資料は、添付した端末でだけ開けます', true);
+    toast('資料を読み込んでいます…');
+    let j; try { j = await fileCall({ op: 'get', id: meta.id }); }
+    catch (e) { return toast('読み込めませんでした：' + (e.message || e) + '。電波のある所でもう一度押してください', true); }
+    if (!j.b64) return toast(j.gone ? 'この資料は消されています' : 'まだ届いていません。添付した端末から送られるのを待って、もう一度押してください', true);
+    rec = { id: meta.id, ankenId: curA ? curA.id : '', type: meta.type, buf: fromB64(j.b64) };
+    try { await fput(rec); fHave.add(meta.id); markUp(meta.id); } catch (e) { }
+    if (view === 'editA' && curA) renderDocsA();
+  }
+  // 画像・PDF・表計算など以外（ウェブページなど）は、開かずに中身の文字だけ見せる
+  const blob = new Blob([rec.buf], { type: /html|svg|xml$|script/i.test(meta.type) && !/openxml/.test(meta.type) ? 'text/plain' : meta.type }), url = URL.createObjectURL(blob);
   const isImg = /^image\//.test(meta.type), isPdf = /pdf/.test(meta.type);
   $('#mbox').innerHTML = `<div class="toolbar"><h2 style="margin:0;word-break:break-all">${escA(meta.name)}</h2><div class="sp"></div>` +
     `<a href="${url}" target="_blank" rel="noopener"><button>別の画面で開く</button></a><button id="fvSave">保存する</button><button id="fvClose">閉じる</button></div>` +
@@ -2013,7 +2024,8 @@ function renderDocsA() {
         : `<p class="hint">まだ作業依頼書がありません（作業依頼書アプリの「管理番号」の欄に同じ番号を入れると並びます${WO_SAME ? '' : '。ほかの端末で作ったものは、同期で届きます'}）。</p>`;
   const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
   const icon = t => /^image\//.test(t) ? '🖼' : /pdf/.test(t) ? '📕' : /sheet|excel/.test(t) ? '📗' : /word/.test(t) ? '📘' : '📄';
-  $('#dFiles').innerHTML = a.files.length ? a.files.map(f => `<div class="ditem" data-file="${f.id}"><span>${icon(f.type)}</span><span class="dn">${escA(f.name)}</span><span class="ds">${kb(f.size)}・${dateShort(new Date(f.addedAt).toISOString().slice(0, 10))}</span><button class="sm danger" data-fdel="${f.id}" title="この資料を消す">✕</button></div>`).join('')
+  const upSt = f => !set.syncUrl ? '' : f.size > SHARE_MAX ? '大きいので共有なし・' : fUP[f.id] ? '☁・' : fHave.has(f.id) ? '送信待ち・' : '';
+  $('#dFiles').innerHTML = a.files.length ? a.files.map(f => `<div class="ditem" data-file="${escA(f.id)}"><span>${icon(f.type)}</span><span class="dn">${escA(f.name)}</span><span class="ds">${upSt(f)}${kb(f.size)}・${dateShort(new Date(f.addedAt).toISOString().slice(0, 10))}</span><button class="sm danger" data-fdel="${escA(f.id)}" title="この資料を消す">✕</button></div>`).join('')
     : '<p class="hint">まだ資料がありません。</p>';
 }
 $('#dMitsu').addEventListener('click', e => { const it = e.target.closest('[data-mitsu]'); if (!it) return; saveAnkens(); retAnken = curA.id; openDoc(it.dataset.mitsu); });
@@ -2026,9 +2038,9 @@ $('#dFiles').addEventListener('click', async e => {
   const del = e.target.closest('[data-fdel]');
   if (del) {
     const f = curA.files.find(x => x.id === del.dataset.fdel); if (!f) return;
-    if (!confirm(`資料「${f.name}」を消しますか？\n元に戻せません。`)) return;
-    try { await fdel(f.id); } catch (er) { }
-    curA.files = curA.files.filter(x => x !== f); touchA(); renderDocsA(); return;
+    if (!confirm(`資料「${f.name}」を消しますか？\n${set.syncUrl ? 'ほかの人の画面からも消えます。' : '元に戻せません。'}`)) return;
+    const a = curA; a.files = a.files.filter(x => x.id !== f.id); a.fx = [...(a.fx || []), f.id]; touchA(); renderDocsA(); dropFiles([f.id]);
+    try { await fdel(f.id); } catch (er) { } return;
   }
   const it = e.target.closest('[data-file]'); if (it) openFile(curA.files.find(x => x.id === it.dataset.file));
 });
@@ -2454,7 +2466,7 @@ function mergeAnkens(list) {
     if (!x || !x.id) continue;
     const i = ankens.findIndex(a => a.id === x.id);
     if (i < 0) { ankens.push(Object.assign(newAnken(), x, { files: [] })); add++; }
-    else if ((x.updatedAt || 0) > (ankens[i].updatedAt || 0)) { ankens[i] = Object.assign(newAnken(), x, { files: ankens[i].files || [] }); upd++; }
+    else if ((x.updatedAt || 0) > (ankens[i].updatedAt || 0)) { ankens[i] = Object.assign(newAnken(), x, { files: ankens[i].files || [], fx: ankens[i].fx || [] }); upd++; }
   }
   if (add || upd) saveAnkens();
   return { add, upd };
@@ -3010,19 +3022,19 @@ $('#bSendI').onclick = () => runA(async () => {
 /* ================= 同期（自分のGoogleスプレッドシートに預ける） =================
    ・見積と半紙を、設定の「同期のURL」（Googleの同期プログラム）に送ったり受け取ったりする
    ・同じ見積が両方で直されていたら、あとで直した方が残る
-   ・添付した資料（現調PDF・写真）の中身は送らない（その端末の中だけ） */
+   ・添付した資料（現調PDF・写真）は、名前の一覧だけを半紙と一緒に同期する。中身はGoogleドライブに預け、開いた端末だけが受け取る */
 var LS_SYNC = 'mitsumori.sync.v1', LS_TOMB = 'mitsumori.tomb.v1';
 var syncSt = Object.assign({ since: 0, pushed: 0, at: 0 }, load(LS_SYNC, {}));
 var tombs = load(LS_TOMB, []), syncing = false, syncAgain = false, tSync = 0, syncErr = '';
 const saveSync = () => { try { localStorage.setItem(LS_SYNC, JSON.stringify(syncSt)); localStorage.setItem(LS_TOMB, JSON.stringify(tombs)); } catch (e) { } };
 function schedSync(ms = 4000) { if (!set.syncUrl) return; clearTimeout(tSync); tSync = setTimeout(() => syncNow(), ms); }
-function addTomb(kind, id) { const x = locOf(kind, id); tombs.push({ kind, id, at: Math.max(Date.now(), ((x && x.updatedAt) || 0) + 1), base: syncBase()[keyOf(kind, id)] || 0 }); saveSync(); schedSync(); }
+function addTomb(kind, id) { const x = locOf(kind, id); tombs.push({ kind, id, at: Math.max(Date.now(), ((x && x.updatedAt) || 0) + 1), base: syncBase()[keyOf(kind, id)] || 0, f: kind === 'anken' && x ? (x.files || []).map(f => f.id) : undefined }); saveSync(); schedSync(); }
 function pushAll() { if (!set.syncUrl) return; saveSync(); schedSync(500); }
 const SYNC_RE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
 function showSync(st) {
   const b = $('#bSync'); b.hidden = !set.syncUrl; if (!set.syncUrl) return;
   const tm = syncSt.at ? new Date(syncSt.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '';
-  b.textContent = st === 'busy' ? '☁ 同期中…' : st === 'err' ? '☁ 未同期' : '☁ 同期済み';
+  b.textContent = st === 'busy' ? '☁ 同期中…' : st === 'err' ? '☁ 未同期' : fLeft ? `☁ 資料 あと${fLeft}` : '☁ 同期済み';
   b.className = st === 'err' ? 'syncErr' : '';
   b.title = st === 'err' ? `同期できませんでした（${syncErr}）。押すともう一度やります。` : `最後に同期した時刻 ${tm}。押すと今すぐ同期します。`;
 }
@@ -3041,10 +3053,11 @@ async function syncNow(manual) {
     const B = syncBase(), conf = res.conf || [], cs = new Set(conf.map(c => keyOf(c.kind, c.id)));
     for (const it of items) { const k = keyOf(it.kind, it.id); if (cs.has(k)) continue; if (it.deleted) delete B[k]; else B[k] = it.updatedAt; }
     tombs = tombs.filter(t => !sentTombs.includes(t));
+    for (const t of sentTombs) if (t.f && t.f.length && !cs.has(keyOf(t.kind, t.id))) dropFiles(t.f);
     const got = applyRemote(res.items || []); noteBase(res.items || []);
     takeConf(conf);
     Object.assign(syncSt, { since: res.now, pushed: start, at: Date.now() }); saveSync();
-    syncErr = ''; showSync('ok');
+    syncErr = ''; showSync('ok'); sendFiles(manual);
     if (view === 'homeM') renderM();
     showConf();
     if (manual || got) toast(got ? `ほかの端末の分を受け取りました（${got}件）` : `同期しました（送った分 ${items.length}件）`);
@@ -3112,11 +3125,14 @@ function applyRemote(items) {
     if (it.deleted) {
       arr.splice(i, 1); n++;
       if (isDoc) { chD = true; if (cur === loc) { toast('この見積は、ほかの端末で削除されました', true); cur = null; retAnken = null; renderList(); showView('home'); } }
-      else { chA = true; if (curA === loc) { toast('この半紙は、ほかの端末で削除されました', true); curA = null; renderListA(); showView('homeA'); } }
+      else { chA = true; for (const f of loc.files || []) fdel(f.id).catch(() => { }); if (curA === loc) { toast('この半紙は、ほかの端末で削除されました', true); curA = null; renderListA(); showView('homeA'); } }
       continue;
     }
     if (!it.data) continue;
-    const nv = isDoc ? it.data : Object.assign(newAnken(), it.data, { files: loc ? loc.files || [] : [] });
+    const nv = isDoc ? it.data : Object.assign(newAnken(), it.data);
+    if (!isDoc && mergeFiles(nv, loc)) {   // こちらにだけある資料を足したので、もう一度送る
+      syncBase()[keyOf('anken', it.id)] = it.updatedAt; nv.updatedAt = Math.max(Date.now(), it.updatedAt + 1); syncAgain = true; if (!syncing) schedSync(800);
+    }
     if (loc) { for (const k of Object.keys(loc)) delete loc[k]; Object.assign(loc, nv); } else arr.push(nv);
     n++; if (isDoc) chD = true; else chA = true;
     if (loc && loc === cur) { fillForm(); renderRows(); updTotals(); }
@@ -3132,6 +3148,66 @@ function applyRemote(items) {
   if (chD || chA) { refreshLists(); if (view === 'home') renderList(); if (view === 'homeA') renderListA(); if (view === 'editA' && curA) { renderVendors(); updUkeoi(); renderDocsA(); } }
   return n;
 }
+/* ---------- 資料をGoogleドライブに預ける・受け取る ----------
+   ・fUP＝もう預けた（または受け取った）資料のid。fHave＝この端末に中身がある資料。fDEL＝ドライブから消す資料 */
+var LS_FUP = 'mitsumori.fup.v1', LS_FDEL = 'mitsumori.fdel.v1', SHARE_MAX = 10 * 1024 * 1024;
+var fUP = load(LS_FUP, {}), fDEL = load(LS_FDEL, []), fHave = new Set(), fLeft = 0, fileOld = false, fSending = false;
+const saveUp = () => { try { localStorage.setItem(LS_FUP, JSON.stringify(fUP)); localStorage.setItem(LS_FDEL, JSON.stringify(fDEL)); } catch (e) { } };
+function markUp(id) { fUP[id] = 1; saveUp(); }
+function dropFiles(ids) { fDEL = [...new Set([...fDEL, ...ids])]; for (const id of ids) delete fUP[id]; saveUp(); }
+const loadHave = async () => { try { fHave = new Set(await fop('readonly', s => s.getAllKeys())); } catch (e) { } };
+/* 半紙の資料の一覧を合わせる：どちらかにあるものは残し、どちらかで消したものは消す。nv の一覧が変わったら true */
+function mergeFiles(nv, loc) {
+  const s = l => JSON.stringify((l || []).map(f => typeof f === 'string' ? f : f.id).sort()), was = s(nv.files) + s(nv.fx);
+  const x = new Set([...(nv.fx || []), ...((loc && loc.fx) || [])]), by = new Map();
+  for (const f of [...((loc && loc.files) || []), ...(nv.files || [])]) if (f && f.id && !x.has(f.id)) by.set(f.id, f);
+  for (const f of (loc && loc.files) || []) if (x.has(f.id)) fdel(f.id).catch(() => { });
+  nv.files = [...by.values()].sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0) || (a.id < b.id ? -1 : 1)); nv.fx = [...x];
+  return s(nv.files) + s(nv.fx) !== was;
+}
+async function fileCall(o) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 180000);
+  try {
+    // since を先の時刻にしておく：古い同期プログラムだと、ふつうの同期として扱われるため
+    const r = await fetch(set.syncUrl, { method: 'POST', signal: c.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'file' }, o, { since: 9e15 })) });
+    if (!r.ok) throw new Error('返事 ' + r.status);
+    const j = await r.json();
+    if (!j.file) { fileOld = true; throw new Error('Google側の同期プログラムが古いままです'); }
+    if (!j.ok) throw new Error(j.error || '返事がおかしい');
+    fileOld = false; return j;
+  } finally { clearTimeout(t); }
+}
+const toB64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+const fromB64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
+const showLeft = () => { if (!syncErr && !syncing) showSync('ok'); };
+/* まだ預けていない資料を1つずつ送る。電波が切れたら、次の同期で続きから送る */
+async function sendFiles(manual) {
+  if (fSending || !set.syncUrl || (fileOld && !manual)) return;
+  fSending = true;
+  try {
+    await loadHave();
+    if (!fUP._all) {   // 前の版で添付した資料は、名前の一覧がまだ送られていない（1回だけ）
+      let n = 0; for (const a of ankens) if ((a.files || []).length) { a.updatedAt = Math.max(Date.now(), (a.updatedAt || 0) + 1); n++; }
+      markUp('_all'); if (n) { saveAnkens(true); schedSync(1000); }
+    }
+    if (fDEL.length) { const ids = fDEL.slice(0, 50); await fileCall({ op: 'del', ids }); fDEL = fDEL.filter(x => !ids.includes(x)); saveUp(); }
+    const todo = [];
+    for (const a of ankens) for (const f of a.files || []) if (!fUP[f.id] && fHave.has(f.id) && !(f.size > SHARE_MAX)) todo.push([a, f]);
+    fLeft = todo.length; showLeft();
+    for (const [a, f] of todo) {
+      const rec = await fget(f.id), alive = () => (ankens.find(x => x.id === a.id) || { files: [] }).files.some(x => x.id === f.id);
+      if (rec && alive()) {
+        await fileCall({ op: 'put', id: f.id, no: a.no, name: f.name, type: f.type, b64: await toB64(new Blob([rec.buf])) });
+        if (alive()) markUp(f.id); else dropFiles([f.id]);
+      }
+      fLeft--; showLeft(); if (view === 'editA' && curA) renderDocsA();
+    }
+  } catch (e) {
+    if (manual || !fileOld) toast(fileOld ? '資料の共有は、Google側のプログラムを貼り替えると使えます（ほかは同期できています）' : `資料を${fLeft ? 'あと' + fLeft + '件 ' : ''}送れませんでした。電波のある所で「☁」を押すと、続きから送ります`, true);
+  } finally { fSending = false; showLeft(); }
+}
+window.addEventListener('online', () => { if (set.syncUrl) syncNow(); });
+
 $('#bSync').onclick = () => syncNow(true);
 setInterval(() => { if (document.visibilityState === 'visible' && set.syncUrl && !syncing) syncNow(); }, 180000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && set.syncUrl) syncNow(); });
@@ -3548,7 +3624,7 @@ function dirtyItems() {
   for (const kind of Object.keys(KIND_ARR)) for (const x of KIND_ARR[kind]()) {
     const k = keyOf(kind, x.id), u = x.updatedAt || 0;
     if (B[k] === u || syncSt.conf[k] || (kind === 'anken' && isEmptyA(x))) continue;
-    out.push({ kind, id: x.id, updatedAt: u, base: B[k] || 0, data: kind === 'anken' ? Object.assign({}, x, { files: [] }) : x });
+    out.push({ kind, id: x.id, updatedAt: u, base: B[k] || 0, data: x });
   }
   for (const t of tombs) out.push({ kind: t.kind, id: t.id, updatedAt: t.at, base: t.base || 0, deleted: true });
   return out;
@@ -3564,12 +3640,19 @@ function noteBase(items) {
 function takeConf(list) {
   for (const c of list) {
     const k = keyOf(c.kind, c.id);
-    if (locOf(c.kind, c.id)) { syncSt.conf[k] = c; continue; }
+    const lx = locOf(c.kind, c.id);
+    if (lx && c.kind === 'anken' && c.data && sameA(lx, c.data)) {   // 資料だけの違いは、聞かずに両方を残す
+      mergeFiles(lx, c.data); syncSt.base[k] = c.updatedAt; lx.updatedAt = Math.max(Date.now(), lx.updatedAt || 0, c.updatedAt) + 1; saveAnkens(true); syncAgain = true;
+      if (lx === curA) renderDocsA(); continue;
+    }
+    if (lx) { syncSt.conf[k] = c; continue; }
     if (c.deleted) continue;
     applyRemote([c]); noteBase([c]);   // こちらで消したが、ほかの人が直していた
     toast('ほかの人が直していたので、削除を取りやめて元に戻しました', true);
   }
 }
+/* 資料のほかは同じ半紙か */
+function sameA(a, b) { const s = o => { const x = Object.assign(newAnken(), o); for (const k of ['files', 'fx', 'updatedAt', 'by', 'id', 'createdAt']) delete x[k]; return JSON.stringify(Object.keys(x).sort().map(k => [k, x[k]])); }; return s(a) === s(b); }
 const KIND_JA = { doc: '見積', anken: '半紙', order: '注文書', inv: '請求書', end: '作業終了の日付', buy: '追加でかかった経費', cfg: '管理の設定' };
 const nameOf = (kind, x) => kind === 'doc' ? `見積 ${mitsuNo(x)}　${x.kenmei || ''}` : kind === 'anken' ? `半紙 ${x.no || ''}　${x.kojiName || ''}` : kind === 'end' ? `作業終了の日付 ${x.no}` : kind === 'cfg' ? '管理の設定（使う人・会社の情報・合言葉）' : kind === 'buy' ? `追加でかかった経費 ${x.no}　${x.name}` : `${KIND_JA[kind]} ${x.no}　${x.kenmei || ''}`;
 function showConf() {
@@ -3584,7 +3667,7 @@ function showConf() {
   const fin = () => { delete syncSt.conf[k]; saveSync(); closeModal(); if (view === 'home') renderList(); if (view === 'homeA') renderListA(); if (view === 'homeI') renderListI(); if (view === 'homeM') renderM(); if (view === 'edit' && cur) updCost(); syncNow(); };
   const theirs = () => { x.updatedAt = 0; applyRemote([c]); noteBase([c]); };
   $('#cfT').onclick = () => { theirs(); fin(); };
-  $('#cfM').onclick = () => { x.updatedAt = Math.max(x.updatedAt, c.updatedAt); bump(x); syncSt.base[k] = c.updatedAt; ({ doc: saveDocs, anken: saveAnkens, order: saveOrders, inv: saveInvs, end: saveEnds, buy: saveBuys, cfg: saveCfgs })[c.kind](true); fin(); };
+  $('#cfM').onclick = () => { if (c.kind === 'anken') { if (c.data) mergeFiles(x, c.data); else { for (const f of x.files || []) delete fUP[f.id]; saveUp(); } } x.updatedAt = Math.max(x.updatedAt, c.updatedAt); bump(x); syncSt.base[k] = c.updatedAt; ({ doc: saveDocs, anken: saveAnkens, order: saveOrders, inv: saveInvs, end: saveEnds, buy: saveBuys, cfg: saveCfgs })[c.kind](true); fin(); };
   if ($('#cfB')) $('#cfB').onclick = () => {
     const y = JSON.parse(JSON.stringify(x)); y.id = uid(); y.eda = nextEda(y.ankenNo, ''); bump(y);
     theirs(); docs.push(y); saveDocs(true); fin(); toast(`自分の分を「版 ${y.eda}」にしました`);
@@ -3702,7 +3785,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('pagehide', saveAll);
 if (IS_MOBILE) $('#bFolderA').hidden = true; else $('#bCam').hidden = true;
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-applyCfg(); refreshLists(); renderList(); renderListA(); showView('homeA'); showConf();
+applyCfg(); refreshLists(); renderList(); renderListA(); showView('homeA'); showConf(); loadHave().then(() => { if (view === 'editA' && curA) renderDocsA(); });
 showSync(syncSt.at ? 'ok' : ''); if (set.syncUrl) syncNow();
 // 作業依頼書アプリなどから「?anken=番号」で来たときは、その半紙を開く
 (() => {
