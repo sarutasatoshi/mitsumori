@@ -234,7 +234,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
     <div class="toolbar">
       <label for="fKi">期</label><select id="fKi"></select>
       <div class="sp"></div>
-      <button id="bAdmUsers">使う人</button><button id="bAdmComp">会社の共通設定</button><button id="bAdmPass">合言葉を変える</button><button id="bAdmLock">🔒 閉じる</button>
+      <button class="pri" id="bAdmXl">Excelを作る</button><button id="bAdmUsers">使う人</button><button id="bAdmComp">会社の共通設定</button><button id="bAdmPass">合言葉を変える</button><button id="bAdmLock">🔒 閉じる</button>
     </div>
     <div class="card"><h2>月ごとのまとめ <span class="hint">（金額は税抜。月を押すと、下にその月の案件が出ます）</span></h2>
       <div class="mwrap"><table class="mt">
@@ -338,7 +338,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
       <h2>この案件の書類</h2>
       <h3>見積 <button class="sm" id="bNewMitsu">＋ 見積を作る</button></h3>
       <div id="dMitsu"></div>
-      <h3>作業指示書 <button class="sm" id="bNewWO">＋ 作業指示書を作る</button></h3>
+      <h3>作業依頼書 <button class="sm" id="bNewWO">＋ 作業依頼書を作る</button></h3>
       <div id="dWO"></div>
       <h3>現調資料など <button class="sm" id="bAddFile">＋ 資料を添付</button><button class="sm" id="bCam">📷 撮る</button></h3>
       <input type="file" id="fAtt" multiple hidden>
@@ -1344,7 +1344,7 @@ function xlStyles() {
   const borders = ['<border><left/><right/><top/><bottom/><diagonal/></border>'];
   const xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
   const idx = (a, x) => { let i = a.indexOf(x); if (i < 0) { a.push(x); i = a.length - 1; } return i; };
-  const FMT = { money: 176, yen: 177, qty: 178 };
+  const FMT = { money: 176, yen: 177, qty: 178, pct: 179, date: 180 };
   const side = (tag, s) => !s ? `<${tag}/>` : `<${tag} style="${s === 'hair' ? 'thin' : s}"><color rgb="${s === 'hair' ? 'FF999999' : 'FF000000'}"/></${tag}>`;
   const cache = new Map();
   return {
@@ -1360,7 +1360,7 @@ function xlStyles() {
     },
     xml() {
       return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-        '<numFmts count="3"><numFmt numFmtId="176" formatCode="#,##0;&quot;△&quot;#,##0"/><numFmt numFmtId="177" formatCode="&quot;¥&quot;#,##0&quot;－&quot;;&quot;¥△&quot;#,##0&quot;－&quot;"/><numFmt numFmtId="178" formatCode="#,##0.##;&quot;△&quot;#,##0.##"/></numFmts>' +
+        '<numFmts count="5"><numFmt numFmtId="179" formatCode="0.0%"/><numFmt numFmtId="180" formatCode="yyyy/m/d"/><numFmt numFmtId="176" formatCode="#,##0;&quot;△&quot;#,##0"/><numFmt numFmtId="177" formatCode="&quot;¥&quot;#,##0&quot;－&quot;;&quot;¥△&quot;#,##0&quot;－&quot;"/><numFmt numFmtId="178" formatCode="#,##0.##;&quot;△&quot;#,##0.##"/></numFmts>' +
         `<fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="${borders.length}">${borders.join('')}</borders>` +
         '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
         `<cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="標準" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
@@ -1680,7 +1680,7 @@ $('#bSettings').onclick = () => {
 
 /* =====================================================================
    案件（半紙＝新規案件登録用紙）
-   ・半紙を先に作り、同じ管理番号（＝案件No.）で見積・作業指示書・資料をつなぐ
+   ・半紙を先に作り、同じ管理番号（＝案件No.）で見積・作業依頼書・資料をつなぐ
    ・PDFとExcelは、元の半紙のExcel（hanshi-template.js）を下敷きにして作る
    ===================================================================== */
 const LS_ANK = 'mitsumori.anken.v1';
@@ -1743,11 +1743,11 @@ function fillFromAnken(d, a, onlyEmpty) {
   put('basho', [a.genba, a.genbaAddr].filter(Boolean).join('　'));
   put('tanto', tantoName(a));
 }
-/* 作業指示書アプリ（携帯で公開しているものは同じ場所なので、中身を読める） */
+/* 作業依頼書アプリ（携帯で公開しているものは同じ場所なので、中身を読める） */
 const WO_KEY = 'workOrder.docs.v1';
 const WO_SAME = /github\.io$/.test(location.hostname);
 const WO_BASE = WO_SAME ? new URL('../work-order/', location.href).href : 'https://sarutasatoshi.github.io/work-order/';
-/* 同期で受け取った作業指示書の控え（パソコンの見積アプリはデスクトップのファイルから開くので、作業指示書アプリと中身が別。同期で並べる） */
+/* 同期で受け取った作業依頼書の控え（パソコンの見積アプリはデスクトップのファイルから開くので、作業依頼書アプリと中身が別。同期で並べる） */
 const LS_WOC = 'mitsumori.wo.v1';
 function woOf(no) {
   if (!no) return [];
@@ -1819,7 +1819,7 @@ function renderListA() {
     .sort((a, b) => (b.uketsuke || '').localeCompare(a.uketsuke || '') || b.updatedAt - a.updatedAt);
   $('#listA').innerHTML = list.map(a => {
     const nm = mitsuOf(a.no).length, nw = woOf(a.no).length, nf = a.files.length;
-    const ds = [nm && `見積${nm}`, nw && `指示書${nw}`, nf && `資料${nf}`].filter(Boolean).join('・');
+    const ds = [nm && `見積${nm}`, nw && `依頼書${nw}`, nf && `資料${nf}`].filter(Boolean).join('・');
     return `<tr data-id="${a.id}"><td>${escA(a.no || '（番号なし）')}</td><td>${dateShort(a.uketsuke)}</td>` +
       `<td>${escA(a.kojiName || '（工事名称なし）')}${a.genba ? `<br><span class="hint">${escA(a.genba)}</span>` : ''}</td><td>${escA(a.irai)}</td>` +
       `<td>${escA(tantoName(a))}</td><td>${ds}</td><td>${a.sentAt ? '<span class="pill s2">送信済み</span>' : ''}${endPill(a.no)}</td></tr>`;
@@ -1946,9 +1946,9 @@ function renderDocsA() {
     ms.length ? ms.map(d => `<div class="ditem" data-mitsu="${d.id}"><span class="dn">見積No. ${escA(mitsuNo(d))}　${escA(d.kenmei || '')}</span><span class="pill">${d.status}</span><span class="ds">¥${yen(calc(d).total)}</span></div>`).join('')
       : '<p class="hint">まだ見積がありません。</p>';
   const ws = woOf(no);
-  $('#dWO').innerHTML = !no ? '<p class="hint">管理番号を入れると、同じ番号の作業指示書がここに並びます。</p>' :
+  $('#dWO').innerHTML = !no ? '<p class="hint">管理番号を入れると、同じ番号の作業依頼書がここに並びます。</p>' :
       ws.length ? ws.map(d => `<div class="ditem" data-wo="${d.id}"><span class="dn">${escA(d.f.koji || '（工事名なし）')}</span><span class="ds">${d.f.workDate ? dateShort(d.f.workDate) : '作業日未定'}</span></div>`).join('')
-        : `<p class="hint">まだ作業指示書がありません（作業指示書アプリの「管理番号」の欄に同じ番号を入れると並びます${WO_SAME ? '' : '。ほかの端末で作ったものは、同期で届きます'}）。</p>`;
+        : `<p class="hint">まだ作業依頼書がありません（作業依頼書アプリの「管理番号」の欄に同じ番号を入れると並びます${WO_SAME ? '' : '。ほかの端末で作ったものは、同期で届きます'}）。</p>`;
   const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
   const icon = t => /^image\//.test(t) ? '🖼' : /pdf/.test(t) ? '📕' : /sheet|excel/.test(t) ? '📗' : /word/.test(t) ? '📘' : '📄';
   $('#dFiles').innerHTML = a.files.length ? a.files.map(f => `<div class="ditem" data-file="${f.id}"><span>${icon(f.type)}</span><span class="dn">${escA(f.name)}</span><span class="ds">${kb(f.size)}・${dateShort(new Date(f.addedAt).toISOString().slice(0, 10))}</span><button class="sm danger" data-fdel="${f.id}" title="この資料を消す">✕</button></div>`).join('')
@@ -2998,7 +2998,7 @@ function applyRemote(items) {
   let n = 0, chD = false, chA = false, chO = false, chI = false, chW = false, chE = false, chB = false;
   let woc = null;
   for (const it of items) {
-    if (it.kind === 'wo') {   // 作業指示書は控えだけ（半紙の「この案件の書類」に並べる）
+    if (it.kind === 'wo') {   // 作業依頼書は控えだけ（半紙の「この案件の書類」に並べる）
       if (!woc) { try { woc = JSON.parse(localStorage.getItem(LS_WOC)) || {}; } catch (e) { woc = {}; } }
       if (it.deleted || !it.data) delete woc[it.id];
       else woc[it.id] = { id: it.id, f: { koji: it.data.f.koji || '', workDate: it.data.f.workDate || '', ankenNo: it.data.f.ankenNo || '' } };
@@ -3332,6 +3332,80 @@ function payables(nos) {
   }
   return out;
 }
+/* ---------- 管理ページをExcelにする（会議・決算の資料用） ----------
+   画面に出ている期の中身を、6枚のシートに分ける。合計・粗利・粗利率は数式 */
+var admX = null;
+/* 列の種類：t 文字／m 金額／n 件数／p 率／d 日付。セルに { f: '数式' } も入れられる */
+function buildAdmXlsx(sheets) {
+  const S = xlStyles(), HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', NSR = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const serial = s => { const d = parseISO(s); return d ? Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(1899, 11, 30)) / 864e5) : ''; };
+  const FM = { m: 'money', n: 'money', p: 'pct', d: 'date' }, stOf = (t, o) => S.s(Object.assign({ sz: 10, bd: 'all' }, FM[t] ? { fmt: FM[t], h: t === 'd' ? 'center' : 'right' } : { wrap: true }, o));
+  const cell = (r, c, v, s) => {
+    const ref = colName(c) + r;
+    if (v && v.f) return `<c r="${ref}" s="${s}"><f>${xmlEsc(v.f)}</f></c>`;
+    if (v == null || v === '') return `<c r="${ref}" s="${s}"/>`;
+    return typeof v === 'number' ? `<c r="${ref}" s="${s}"><v>${v}</v></c>` : `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+  };
+  const xml = sheets.map((sh, si) => {
+    let r = 1, out = ''; const line = (cells, ht) => { out += `<row r="${r}"${ht ? ` ht="${ht}" customHeight="1"` : ''}>${cells}</row>`; r++; };
+    line(cell(1, 1, sh.title, S.s({ sz: 14, b: true })), 26);
+    for (const n of sh.notes) line(cell(r, 1, n, S.s({ sz: 9, gray: true })));
+    for (const T of sh.tables) {
+      r++;
+      if (T.name) line(cell(r, 1, T.name, S.s({ sz: 11, b: true })), 20);
+      line(T.cols.map((c, i) => cell(r, i + 1, c[0], S.s({ sz: 9, b: true, h: 'center', fill: 'FFE9EDF2', bd: 'all', wrap: true }))).join(''), 22);
+      const r0 = r;
+      for (const row of T.rows) line(T.cols.map((c, i) => { let v = row[i]; if (typeof v === 'function') v = { f: v(r) }; else if (c[1] === 'd') v = serial(v); return cell(r, i + 1, v, stOf(c[1])); }).join(''));
+      if (!T.rows.length) { line(cell(r, 1, 'ありません', S.s({ sz: 9, gray: true }))); continue; }
+      if (T.total) { const R = r; line(T.cols.map((c, i) => cell(R, i + 1, i === 0 ? '合計' : typeof T.total[i] === 'function' ? { f: T.total[i](R) } : 'mn'.includes(c[1]) ? { f: `SUM(${colName(i + 1)}${r0}:${colName(i + 1)}${R - 1})` } : '', stOf(c[1], { b: true, fill: 'FFF4F6FA' }))).join('')); }
+    }
+    return HEAD + `<worksheet xmlns="${NS}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0"${si ? '' : ' tabSelected="1"'} workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="18"/>` +
+      `<cols>${sh.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${out}</sheetData><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>` +
+      '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;L&amp;A&amp;R&amp;P / &amp;N</oddFooter></headerFooter></worksheet>';
+  });
+  const CT = 'application/vnd.openxmlformats-officedocument.spreadsheetml.', PR = 'http://schemas.openxmlformats.org/package/2006/', n = sheets.length;
+  return zipStore([
+    { name: '[Content_Types].xml', data: HEAD + `<Types xmlns="${PR}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${CT}sheet.main+xml"/>${xml.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${CT}worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="${CT}styles+xml"/></Types>` },
+    { name: '_rels/.rels', data: HEAD + `<Relationships xmlns="${PR}relationships"><Relationship Id="rId1" Type="${NSR}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name: 'xl/workbook.xml', data: HEAD + `<workbook xmlns="${NS}" xmlns:r="${NSR}"><bookViews><workbookView/></bookViews><sheets>${sheets.map((s, i) => `<sheet name="${s.name}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', data: HEAD + `<Relationships xmlns="${PR}relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${NSR}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${n + 1}" Type="${NSR}/styles" Target="styles.xml"/></Relationships>` },
+    { name: 'xl/styles.xml', data: S.xml() },
+    ...xml.map((d, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: d })),
+  ]);
+}
+function admSheets() {
+  const X = admX, ki = `${mKi + 1}年9月期（${mKi}年10月〜${mKi + 1}年9月）`, asof = `${dateShort(todayISO())} 現在　金額は税抜`, add = l => l.reduce((s, x) => s + x, 0);
+  const rate = (rest, sales) => R => `IF(${sales}${R}=0,"",${rest}${R}/${sales}${R})`;
+  const caseCols = end => [['案件No.', 't'], ...(end ? [['終了日', 'd']] : []), ['工事名', 't'], ['元請け', 't'], ['担当', 't'], ['売上', 'm'], ['原価', 'm'], ['うち追加の経費', 'm'], ['粗利', 'm'], ['粗利率', 'p'], ['請求・入金', 't']];
+  const caseRow = (c, end) => { const o = end ? 1 : 0, L = i => colName(i + o); return [c.no, ...(end ? [c.end.date] : []), c.koji, c.moto, c.tanto, c.sales, c.cost, c.buy, R => `${L(5)}${R}-${L(6)}${R}`, rate(L(8), L(5)), c.st[0]]; };
+  const caseTot = end => { const o = end ? 1 : 0; return { [8 + o]: rate(colName(8 + o), colName(5 + o)) }; };
+  const mCols = head => [[head, 't'], ...X.months.map(m => [`${+m.slice(5)}月`, 'm']), ['1期の合計', 'm']];
+  const grid = (name, l) => [name, ...X.months.map(m => add(l.filter(x => x.month === m).map(x => x.amt)) || ''), R => `SUM(B${R}:M${R})`];
+  const bl = buys.map(b => ({ b, cat: catOf(b), month: (b.date || '').slice(0, 7), amt: buyNet(b) })).filter(x => X.months.includes(x.month)).sort((p, q) => p.b.date.localeCompare(q.b.date));
+  const payDate = p => p.when.replace(/（.*/, ''), koji = no => { const c = caseOf(no); return c.koji; };
+  return [
+    { name: '月ごと', title: `月ごとのまとめ　${ki}`, notes: [asof, '受注金額は受注した日の月、売上から右は作業終了日の月で数えています。'], widths: [14, 14, 9, 14, 14, 14, 9, 14, 14, 14],
+      tables: [{ cols: [['月', 't'], ['受注金額', 'm'], ['終了件数', 'n'], ['売上', 'm'], ['原価', 'm'], ['粗利', 'm'], ['粗利率', 'p'], ['未請求', 'm'], ['入金待ち', 'm'], ['入金済み', 'm']],
+        rows: X.months.map(m => { const l = X.inM(m), s = k => add(l.map(c => c[k])); return [monthJa(m), X.wonIn(m), l.length, s('sales'), s('cost'), R => `D${R}-E${R}`, rate('F', 'D'), s('un'), s('wait'), s('paid')]; }), total: { 6: rate('F', 'D') } }] },
+    { name: '終わった工事', title: `作業が終わった工事　${ki}`, notes: [asof], widths: [12, 15, 34, 22, 10, 16, 16, 14, 16, 9, 14],
+      tables: [{ cols: caseCols(true), rows: [...X.all].sort((a, b) => a.end.date.localeCompare(b.end.date) || a.no.localeCompare(b.no)).map(c => caseRow(c, true)), total: caseTot(true) }] },
+    { name: '受注残', title: '受注残（受注して、まだ終わっていない工事）', notes: [asof], widths: [11, 34, 22, 10, 16, 16, 14, 16, 9, 14],
+      tables: [{ cols: caseCols(false), rows: X.going.map(c => caseRow(c, false)), total: caseTot(false) }] },
+    { name: '未請求・未入金', title: '未請求・未入金', notes: [`${dateShort(todayISO())} 現在、残っているもの全部です（前の期の分も入ります）。`], widths: [18, 34, 26, 15, 16],
+      tables: [{ name: 'まだ請求していない（税抜）', cols: [['案件No.', 't'], ['工事名', 't'], ['元請け', 't'], ['作業終了日', 'd'], ['残り', 'm']], rows: X.un.map(c => [c.no, c.koji, c.moto, c.end.date, c.un]), total: {} },
+        { name: '入金待ち（税込）', cols: [['請求No.', 't'], ['宛先', 't'], ['支払条件', 't'], ['送った日', 'd'], ['請求額', 'm']], rows: X.wait.map(({ v, amt }) => { const d = new Date(v.sentAt); return [v.no, v.toName, v.shiharai || '', `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`, amt]; }), total: {} }] },
+    { name: '協業への支払', title: `協業への支払（会社ごと・支払う月ごと）　${ki}`, notes: [asof, '支払う月は、作業終了日と、注文書の支払条件（40日・25日）から出しています。'], widths: [22, 13, 15, ...Array(10).fill(13), 14, 14, 14],
+      tables: [{ cols: [...mCols('会社'), ['進行中', 'm'], ['条件が未入力', 'm']], rows: X.names.map(n => { const l = X.show.filter(p => p.name === n), g = m => add(l.filter(p => p.month === m).map(p => p.amt)) || ''; return [...grid(n, l), g('going'), g('noterm')]; }), total: {} },
+        { name: '内訳', cols: [['会社', 't'], ['案件No.', 't'], ['支払う日', 't'], ['金額', 'm'], ['工事名', 't']], rows: [...X.show].sort((a, b) => a.name.localeCompare(b.name, 'ja') || a.month.localeCompare(b.month) || a.no.localeCompare(b.no)).map(p => [p.name, p.no, payDate(p), p.amt, p.koji]), total: {} }] },
+    { name: '経費', title: `経費の項目ごと　${ki}`, notes: [asof, '使った日の月で数えています。進行中の工事の分も入るので、「月ごと」の原価とは合いません。'], widths: [18, 15, ...Array(11).fill(13), 14],
+      tables: [{ cols: mCols('項目'), rows: CATS.filter(c => bl.some(x => x.cat === c)).map(c => grid(c, bl.filter(x => x.cat === c))), total: {} },
+        { name: '内訳', cols: [['項目', 't'], ['使った日', 'd'], ['案件No.', 't'], ['金額', 'm'], ['入れた人', 't'], ['店・支払先', 't'], ['内容', 't'], ['工事名', 't']], rows: bl.map(x => [x.cat, x.b.date, x.b.no, x.amt, x.b.by || '', x.b.shop || '', x.b.name, koji(x.b.no)]), total: {} }] },
+  ];
+}
+$('#bAdmXl').onclick = () => {
+  if (!admOpen()) return; renderM();
+  deliver([new File([buildAdmXlsx(admSheets())], `管理まとめ_${mKi + 1}年9月期_${todayISO().replace(/-/g, '')}.xlsx`, { type: XLSX_MIME })], 'Excel');
+};
 function openM() { retM = false; renderM(); showView('homeM'); if ($('#pwIn')) $('#pwIn').focus(); }
 function renderM() {
   const open = admOpen(); $('#admGate').hidden = open; $('#admBody').hidden = !open;
@@ -3377,6 +3451,7 @@ function renderM() {
   $('#mVendDet').innerHTML = det.length ? `<p style="margin:14px 0 4px"><b>${escA(mVend)} の内訳</b></p><table class="mt"><thead><tr><th>案件No.</th><th>工事名</th><th>支払う日</th><th class="num">金額（税抜）</th></tr></thead><tbody>` + det.map(p => `<tr data-no="${escA(p.no)}"><td>${escA(p.no)}</td><td class="w">${escA(p.koji)}</td><td>${p.when}</td><td class="num">${yen(p.amt)}</td></tr>`).join('') + '</tbody></table>' : '';
   const bl = buys.map(b => ({ cat: catOf(b), month: (b.date || '').slice(0, 7), amt: buyNet(b) })).filter(b => months.includes(b.month));
   $('#mCats').innerHTML = bl.length ? grid('項目', CATS.filter(c => bl.some(b => b.cat === c)).map(c => ({ name: c, l: bl.filter(b => b.cat === c) })), []) : '<p class="hint">この期に入れた経費はありません。</p>';
+  admX = { months, won, inM, wonIn, all, going, un, wait, show, names };
 }
 $('#fKi').onchange = e => { mKi = +e.target.value; mSel = ''; renderM(); };
 $('#homeM').addEventListener('click', e => {
@@ -3567,7 +3642,7 @@ if (IS_MOBILE) $('#bFolderA').hidden = true; else $('#bCam').hidden = true;
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 applyCfg(); refreshLists(); renderList(); renderListA(); showView('homeA'); showConf();
 showSync(syncSt.at ? 'ok' : ''); if (set.syncUrl) syncNow();
-// 作業指示書アプリなどから「?anken=番号」で来たときは、その半紙を開く
+// 作業依頼書アプリなどから「?anken=番号」で来たときは、その半紙を開く
 (() => {
   const no = new URLSearchParams(location.search).get('anken'); if (!no) return;
   history.replaceState(null, '', location.pathname);
