@@ -57,7 +57,7 @@ input.bad{border-color:var(--err);background:#fff5f5}
 .inner{background:#f7f4ec;border:1px dashed #d9cba6;border-radius:8px;padding:8px 10px;margin-top:10px;font-size:13px}
 .inner b{display:block;margin-bottom:4px;color:#7a5d12;font-weight:normal;font-size:12px}
 .rowsWrap{overflow-x:auto}
-table.rows{border-collapse:collapse;width:100%;min-width:1260px}
+table.rows{border-collapse:collapse;width:100%;min-width:1290px}
 table.rows th{font-weight:normal;font-size:12px;color:var(--sub);text-align:left;padding:4px 3px;border-bottom:1px solid var(--bd)}
 table.rows th.int,table.rows td.int{background:#faf6ea}
 table.rows td{padding:3px 3px;border-bottom:1px solid #e3e8ee;vertical-align:top}
@@ -70,6 +70,12 @@ table.rows td.no{color:var(--sub);text-align:center;width:34px}
 table.rows td.amt{text-align:right;width:110px;padding-right:8px;font-variant-numeric:tabular-nums}
 table.rows td.ops{white-space:nowrap;width:86px}
 table.rows tr.miss td.int input{border-color:#e0a020;background:#fffaf0}
+.njk{display:flex;align-items:center;gap:3px;font-size:12px;color:var(--sub);white-space:nowrap}
+.njk input{flex:1;min-width:0;color:#222}
+.njt{font-size:11px;line-height:1.4;color:var(--sub);margin-top:3px;text-align:right;font-variant-numeric:tabular-nums}
+.njt b{color:#333}
+.njt.warn{color:#a35b00}
+.njt button{font-size:11px;padding:1px 6px;margin-top:2px}
 #lockBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 20px;background:#fff1d6;border-bottom:1px solid #f0c67c;color:#8a4b08;position:sticky;top:0;z-index:4}
 #lockBar.info{background:#eef4fb;border-color:#c9dcf2;color:#28527f}
 [inert]{opacity:.72}
@@ -428,6 +434,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
           <tr><td>原価の合計</td><td class="num" id="sCost"></td></tr>
           <tr><td><b>粗利</b>（見積 − 原価）</td><td class="num" id="sRest"></td></tr>
         </table>
+        <div id="sOwnMiss" class="msg warn" hidden></div>
         <div id="sEndNote" class="msg warn" hidden></div>
         <div id="sVendors" style="margin-top:6px"></div>
       </div>
@@ -443,7 +450,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
       <table class="rows">
         <thead><tr>
           <th style="width:40px">No</th><th style="min-width:380px">品名 ／ 仕様・内訳（品名の下の欄に何行でも書けます）</th><th style="width:74px">数量</th><th style="width:66px">単位</th><th style="width:104px">単価</th><th class="num" style="width:110px">金額</th>
-          <th class="int" style="width:76px">区分</th><th class="int" style="min-width:140px">外注先</th><th class="int" style="width:104px" title="自社の行は材料費・手間などの原価、外注の行は業者さんへ払う金額">原価</th><th class="int" style="width:64px" title="業者さんは手間だけで、材料はこちらが出す">材料支給</th><th style="width:92px"></th>
+          <th class="int" style="width:76px">区分</th><th class="int" style="min-width:170px">外注先<br>（自社は人数×日数）</th><th class="int" style="width:104px" title="外注の行は業者さんへ払う金額、自社の行は材料費など（人件費は左の人数×日数で足されます）">外注金額<br>（自社は材料費）</th><th class="int" style="width:64px" title="業者さんは手間だけで、材料はこちらが出す">材料支給</th><th style="width:92px"></th>
         </tr></thead>
         <tbody id="rowsBody"></tbody>
       </table>
@@ -702,6 +709,22 @@ function calc(d) {
   const tax = d.taxIn ? trunc(sub * rate / 100) : 0;
   return { sub, tax, total: sub + tax, gai, own, cost: gai + own, rest: sub - gai - own, vend, rate };
 }
+/* 自社の行の原価 ＝ 人数 × 日数 × 1人1日の金額 ＋ 材料費など。
+   ・足した額を gaiAmt に入れておく（粗利・半紙・管理ページは gaiAmt を見る）
+   ・1人1日の金額は、入れたときの額を行に残す（あとで会社の共通設定を変えても、前の見積は変わらない）
+   ・zai がない行は、前の版で gaiAmt に直接入れたもの。材料費などとして扱う */
+const dayRate = () => { const n = num(set.ninDay); return n > 0 ? n : null; };
+const zaiOf = r => r.zai !== undefined ? r.zai : (r.gaiAmt || '');
+const hasNin = r => num(r.nin) != null || num(r.hi) != null;
+function laborOf(r) { const a = num(r.nin), b = num(r.hi), t = num(r.tanka); return a != null && b != null && t != null ? trunc(a * b * t) : null; }
+function setOwn(r) {
+  if (r.zai === undefined) r.zai = r.gaiAmt || '';
+  if (!hasNin(r)) r.tanka = ''; else if (num(r.tanka) == null) r.tanka = dayRate() ?? '';
+  const l = laborOf(r), z = num(r.zai);
+  r.gaiAmt = l == null && z == null ? '' : String((l || 0) + (z || 0));
+}
+const ownMiss = r => r.t === 'item' && r.kubun !== '外注' && (hasNin(r) ? laborOf(r) == null : num(r.gaiAmt) == null && amtOf(r) > 0);
+const rowMiss = r => r.kubun === '外注' ? !r.vendor.trim() || num(r.gaiAmt) == null : ownMiss(r);
 const pad2 = n => String(n).padStart(2, '0');
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 function parseISO(s) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; }
@@ -846,7 +869,7 @@ function rowHtml(r, i, no) {
     return `<tr class="head" data-i="${i}"><td class="no c-no">見出</td><td colspan="5" class="c-name"><input class="hname" data-f="name" value="${escA(r.name)}" placeholder="見出し（例 【ドラフトチャンバー更新工事作業費】）"></td><td class="int c-hint" colspan="4"></td>${ops}</tr>`;
   }
   const a = amtOf(r), gai = r.kubun === '外注';
-  const miss = gai && (!r.vendor.trim() || num(r.gaiAmt) == null);
+  const miss = rowMiss(r);
   return `<tr data-i="${i}" class="${miss ? 'miss' : ''}"><td class="no c-no">${no}</td>` +
     `<td class="c-name"><input data-f="name" list="dl-name" value="${escA(r.name)}" placeholder="品名（例 １．搬入据付撤去作業費）">` +
     `<textarea class="spec" data-f="spec" rows="${Math.max(1, String(r.spec).split('\n').length)}" placeholder="仕様・内訳（改行して何行でも書けます）">${escA(r.spec)}</textarea></td>` +
@@ -855,10 +878,20 @@ function rowHtml(r, i, no) {
     `<td class="c-price" data-l="単価"><input class="n" data-f="price" inputmode="decimal" value="${escA(r.price)}"></td>` +
     `<td class="amt c-amt" data-l="金額">${a == null ? '' : yen(a)}</td>` +
     `<td class="int c-kubun" data-l="区分（社内用）"><select data-f="kubun"><option${!gai ? ' selected' : ''}>自社</option><option${gai ? ' selected' : ''}>外注</option></select></td>` +
-    `<td class="int c-vendor" data-l="外注先"><input data-f="vendor" list="dl-vendor" value="${escA(r.vendor)}"${gai ? '' : ' disabled'} placeholder="${gai ? '業者名' : ''}"></td>` +
-    `<td class="int c-gai" data-l="${gai ? '外注金額（原価）' : '自社の原価'}"><input class="n" data-f="gaiAmt" inputmode="decimal" value="${escA(r.gaiAmt)}" placeholder="${gai ? '' : '材料費・手間など'}"></td>` +
+    (gai ? `<td class="int c-vendor" data-l="外注先"><input data-f="vendor" list="dl-vendor" value="${escA(r.vendor)}" placeholder="業者名"></td>` +
+      `<td class="int c-gai" data-l="外注金額（原価）"><input class="n" data-f="gaiAmt" inputmode="decimal" value="${escA(r.gaiAmt)}"></td>`
+      : `<td class="int c-vendor" data-l="自社の人件費（人数 × 日数。半日は0.5）"><div class="njk"><input class="n" data-f="nin" inputmode="decimal" value="${escA(r.nin)}" aria-label="人数">人 ×<input class="n" data-f="hi" inputmode="decimal" value="${escA(r.hi)}" aria-label="日数">日</div><div data-nj="l">${ninNote(r)}</div></td>` +
+      `<td class="int c-gai" data-l="材料費など（自社）"><input class="n" data-f="zai" inputmode="decimal" value="${escA(zaiOf(r))}" placeholder="材料費など"><div data-nj="t">${ownNote(r)}</div></td>`) +
     `<td class="int c-labor" data-l="材料支給" style="text-align:center"><input type="checkbox" data-f="labor"${r.labor ? ' checked' : ''}${gai ? '' : ' disabled'} style="width:auto"></td>${ops}</tr>`;
 }
+function ninNote(r) {
+  if (!hasNin(r)) return '';
+  const t = num(r.tanka), d = dayRate(), l = laborOf(r);
+  if (t == null && d == null) return '<div class="njt warn">1人1日の金額がまだ決まっていません（「管理」→「会社の共通設定」）</div>';
+  const b = d != null && d !== t ? `<br><button type="button" class="sm" data-op="tanka">1人1日 ${yen(d)}円で計算する</button>` : '';
+  return `<div class="njt${l == null ? ' warn' : ''}">${t == null ? '' : l == null ? '人数と日数の両方を入れてください' : `1人1日 ${yen(t)}円 → <b>${yen(l)}</b>`}${b}</div>`;
+}
+const ownNote = r => hasNin(r) && num(r.gaiAmt) != null ? `<div class="njt">原価 <b>${yen(num(r.gaiAmt))}</b></div>` : '';
 function autoSize(ta) { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; }
 function renderRows() {
   let no = 0;
@@ -892,13 +925,18 @@ $('#rowsBody').addEventListener('input', e => {
   r[f] = el.type === 'checkbox' ? el.checked : el.value;
   if (el.tagName === 'TEXTAREA') autoSize(el);
   if (f === 'qty' || f === 'price') { const a = amtOf(r); tr.querySelector('.amt').textContent = a == null ? '' : yen(a); }
-  if (f === 'vendor' || f === 'gaiAmt') tr.classList.toggle('miss', r.kubun === '外注' && (!r.vendor.trim() || num(r.gaiAmt) == null));
+  if (f === 'nin' || f === 'hi' || f === 'zai') { if (f !== 'zai' && r.zai === undefined) r.zai = r.gaiAmt || ''; setOwn(r); tr.querySelector('[data-nj="l"]').innerHTML = ninNote(r); tr.querySelector('[data-nj="t"]').innerHTML = ownNote(r); }
+  if (r.t === 'item') tr.classList.toggle('miss', rowMiss(r));
   updTotals(); touch();
 });
 $('#rowsBody').addEventListener('change', e => {
   const el = e.target, tr = el.closest('tr'); if (!tr) return;
   const i = +tr.dataset.i, r = cur.rows[i], f = el.dataset.f;
-  if (f === 'kubun') { r.kubun = el.value; replaceRow(i); updTotals(); touch(); if (r.kubun === '外注') $(`#rowsBody tr[data-i="${i}"] [data-f="vendor"]`).focus(); }
+  if (f === 'kubun') {
+    // 自社と外注の金額は別々に覚えておく（選び間違えて戻しても消えない）
+    if (el.value === '外注') { setOwn(r); r.gaiAmt = r.altAmt || ''; } else { r.altAmt = r.gaiAmt; if (r.zai === undefined) r.zai = ''; }
+    r.kubun = el.value; if (r.kubun !== '外注') setOwn(r);
+    replaceRow(i); updTotals(); touch(); if (r.kubun === '外注') $(`#rowsBody tr[data-i="${i}"] [data-f="vendor"]`).focus(); }
   if (f === 'name') {
     const h = nameHist.get(r.name.trim());
     if (h && !r.unit && !String(r.price).trim()) { r.unit = h.unit; r.price = h.price; if (!r.spec) r.spec = h.spec; replaceRow(i); updTotals(); touch(); toast('前に使った単価を入れました（変えてもかまいません）'); }
@@ -911,6 +949,7 @@ $('#rowsBody').addEventListener('click', e => {
     if (!isBlank(R[i]) && !confirm('この行を消しますか？')) return;
     R.splice(i, 1); if (!R.length) R.push(newRow());
   }
+  if (op === 'tanka') { R[i].tanka = dayRate(); setOwn(R[i]); }
   if (op === 'up' && i > 0) [R[i - 1], R[i]] = [R[i], R[i - 1]];
   if (op === 'down' && i < R.length - 1) [R[i + 1], R[i]] = [R[i], R[i + 1]];
   renderRows(); updTotals(); touch();
@@ -931,7 +970,8 @@ $('#bAddItem').onclick = () => { cur.rows.push(newRow()); renderRows(); touch();
 $('#bAddHead').onclick = () => { cur.rows.push(newRow('head')); renderRows(); touch(); $(`#rowsBody tr[data-i="${cur.rows.length - 1}"] input`).focus(); };
 
 function updTotals() {
-  const c = calc(cur);
+  const c = calc(cur), om = cur.rows.filter(ownMiss).length;
+  $('#sOwnMiss').hidden = !om; $('#sOwnMiss').textContent = om ? `自社の原価が空か、途中の行が ${om}行 あります。その分、粗利が多く出ています。原価がかからない行は、材料費に 0 を入れてください。` : '';
   $('#sSub').textContent = yen(c.sub);
   $('#sTaxRow').hidden = !cur.taxIn;
   $('#sTaxLbl').textContent = `消費税（${c.rate}%）`; $('#sTax').textContent = yen(c.tax);
@@ -3209,7 +3249,7 @@ const rateOf = (r, s) => s ? `${Math.round(r / s * 1000) / 10}%` : '';
    ・データは全員の端末に同じものが入っているので、ふつうに使う範囲で隠すためのもの（完全な鍵ではない）
    ・合言葉そのものは保存しない。計算した値（元に戻せない）だけを持つ */
 const COMP = [['company', '会社名'], ['zip', '郵便番号'], ['addr', '住所'], ['tel', '電話'], ['fax', 'FAX'], ['invoice', 'インボイス登録番号'], ['kyoka', '建設業許可'], ['gyoshu', '業種'],
-  ['torihiki', '取引方法（はじめの値）'], ['yuko', '有効期限（はじめの値）'], ['taxRate', '消費税率（%）'],
+  ['torihiki', '取引方法（はじめの値）'], ['yuko', '有効期限（はじめの値）'], ['taxRate', '消費税率（%）'], ['ninDay', '自社の1人1日の金額（円。原価の計算用で、見積書には出ません）'],
   ['bank', '振込先（請求書に出ます。例 ○○銀行 ○○支店 普通 口座番号）'], ['bankHolder', '口座名義（例 カ）ディーライズ）'], ['soumuMail', '総務さんのメールアドレス（半紙の送り先）']];
 const DEF_USERS = [['猿田', 1, 1], ['吉本', 1, 1], ['志茂', 1, 0], ['男鹿谷', 1, 1], ['総務', 0, 1]].map(([name, staff, admin]) => ({ name, staff: !!staff, admin: !!admin }));
 var LS_CFG = 'mitsumori.cfg.v1', cfgs = load(LS_CFG, []), LS_ADM = 'mitsumori.adm.v1', admOk = '', gateKey = '', mVend = '';
@@ -3306,7 +3346,7 @@ $('#bAdmComp').onclick = () => {
   $('#mbox').innerHTML = `<h2>会社の共通設定</h2><p class="hint">保存すると、全員の端末の見積書・注文書・請求書に、この内容が使われます。</p><div class="setform">${COMP.map(([k, l]) => `<label>${l}</label><input data-c="${k}" value="${escA(set[k] ?? '')}">`).join('')}</div>` +
     '<div class="toolbar" style="margin:14px 0 0"><div class="sp"></div><button id="ccNo">やめる</button><button class="pri" id="ccOk">保存する</button></div>';
   $('#modal').hidden = false; $('#ccNo').onclick = closeModal;
-  $('#ccOk').onclick = () => { const c = {}; for (const el of $$('[data-c]')) c[el.dataset.c] = el.dataset.c === 'taxRate' ? (num(el.value) || 10) : el.value.trim(); putCfg({ company: c }); closeModal(); toast('保存しました。ほかの人の端末にも届きます'); };
+  $('#ccOk').onclick = () => { const nd = $('[data-c="ninDay"]').value.trim(); if (nd && !(num(nd) > 0)) return toast('1人1日の金額は、数字で入れてください', true); const c = {}; for (const el of $$('[data-c]')) c[el.dataset.c] = el.dataset.c === 'taxRate' ? (num(el.value) || 10) : el.value.trim(); putCfg({ company: c }); closeModal(); toast('保存しました。ほかの人の端末にも届きます'); };
 };
 
 const addMonth = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; };
