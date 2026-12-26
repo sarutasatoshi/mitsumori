@@ -3038,6 +3038,32 @@ function showSync(st) {
   b.className = st === 'err' ? 'syncErr' : '';
   b.title = st === 'err' ? `同期できませんでした（${syncErr}）。押すともう一度やります。` : `最後に同期した時刻 ${tm}。押すと今すぐ同期します。`;
 }
+/* 同期のやり取り。一瞬の途切れやGoogleの混み合いなら、少し待ってやり直す（同じ版を送り直しても、Google側で二重にはならない） */
+var NET_WAIT = [2000, 5000], NET_LIMIT = 60000;
+const netErr = (msg, again) => Object.assign(new Error(msg), { again });
+async function netOnce(url, body) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), NET_LIMIT);
+  try {
+    let r, res;
+    try { r = await fetch(url, { method: 'POST', signal: c.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body }); }
+    catch (e) {
+      if (c.signal.aborted) throw netErr('Googleの返事が遅すぎました', false);
+      if (navigator.onLine === false) throw netErr('インターネットにつながっていません', false);
+      throw netErr('Googleにつながりませんでした', true);
+    }
+    if (r.status === 429 || r.status >= 500) throw netErr('Googleが混み合っているようです', true);
+    if (!r.ok) throw netErr(`Googleに断られました（番号 ${r.status}）。同期のURLを確かめてください`, false);
+    try { res = await r.json(); } catch (e) { throw c.signal.aborted ? netErr('Googleの返事が遅すぎました', false) : netErr('Googleから正しい返事が来ませんでした', true); }
+    if (!res.ok) throw netErr(res.error ? 'Google側でエラーが出ました（' + res.error + '）' : 'Googleから正しい返事が来ませんでした', false);
+    return res;
+  } finally { clearTimeout(t); }
+}
+async function netSync(url, body, alive) {
+  for (let i = 0; ; i++) {
+    try { return await netOnce(url, body); }
+    catch (e) { if (!e.again || i >= NET_WAIT.length) throw e; await new Promise(r => setTimeout(r, NET_WAIT[i])); if (!alive()) throw e; }
+  }
+}
 async function syncNow(manual) {
   if (!set.syncUrl) { if (manual) toast('設定で「同期のURL」を入れてください', true); return; }
   if (syncing) { syncAgain = true; return; }
@@ -3045,10 +3071,7 @@ async function syncNow(manual) {
   clearTimeout(tSave); clearTimeout(tSaveA); clearTimeout(tSaveO); clearTimeout(tSaveI); if (cur) saveDocs(true); if (curA) saveAnkens(true); if (curO) saveOrders(true); if (curI) saveInvs(true);
   const start = Date.now(), S = syncSt, items = dirtyItems(), sentTombs = tombs.slice();
   try {
-    const r = await fetch(set.syncUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'sync', since: syncSt.since || 0, items }) });
-    if (!r.ok) throw new Error('返事 ' + r.status);
-    const res = await r.json();
-    if (!res.ok) throw new Error(res.error || '返事がおかしい');
+    const res = await netSync(set.syncUrl, JSON.stringify({ action: 'sync', since: syncSt.since || 0, items }), () => syncSt === S);
     if (syncSt !== S) return;   // 途中で同期先が変わった
     const B = syncBase(), conf = res.conf || [], cs = new Set(conf.map(c => keyOf(c.kind, c.id)));
     for (const it of items) { const k = keyOf(it.kind, it.id); if (cs.has(k)) continue; if (it.deleted) delete B[k]; else B[k] = it.updatedAt; }
@@ -3063,7 +3086,7 @@ async function syncNow(manual) {
     if (manual || got) toast(got ? `ほかの端末の分を受け取りました（${got}件）` : `同期しました（送った分 ${items.length}件）`);
   } catch (e) {
     syncErr = e.message || String(e); showSync('err');
-    if (manual) toast('同期できませんでした：' + syncErr + '。電波のある所でもう一度押してください', true);
+    if (manual) toast('同期できませんでした：' + syncErr + '。入力した分は、この端末に残っています。少し待って、もう一度押してください', true);
   } finally {
     syncing = false; if (syncAgain) schedSync(800);
   }
