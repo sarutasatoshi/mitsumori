@@ -282,6 +282,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
   <div class="toolbar">
     <button id="bBackA">← 一覧へ</button>
     <button id="bEndA">作業終了</button>
+    <button id="bSameA" title="依頼者・担当者・電話・請求先住所・区分・〆支払い確認だけを引き継いだ、新しい半紙を作ります">同じ客先で新しい半紙</button>
     <div class="sp"></div>
     <button id="bPrevA">仕上がりを見る</button>
     <button class="pri" id="bPdfA">PDF</button>
@@ -1767,7 +1768,9 @@ function newAnken() {
   };
 }
 const tantoName = a => a.tanto === 'その他' ? (a.tantoOther || '') : (a.tanto || '');
-const isEmptyA = a => !a.no && !a.irai && !a.genba && !a.kojiName && !a.memo && !a.files.length && !a.naiyo.length;
+/* 「同じ客先で新しい半紙」で作って、まだ何も直していないもの。空の半紙と同じ扱い（送らない・一覧へ戻ると残さない） */
+let draftA = null;
+const isEmptyA = a => (draftA && draftA.id === a.id && draftA.at === a.updatedAt) || !a.no && !a.irai && !a.genba && !a.kojiName && !a.memo && !a.files.length && !a.naiyo.length;
 function checkNoA(a) {
   const no = a.no;
   if (!no) return { lv: 'err', msg: '総務からもらった管理番号を入れてください。' };
@@ -1935,6 +1938,17 @@ function leaveA(quiet) {
   if (!quiet) { if (retM) return openM(); renderListA(); showView('homeA'); }
 }
 $('#bBackA').onclick = () => leaveA();
+/* 同じ客先で別の半紙：お客さんの情報だけを引き継ぐ。管理番号・現場・工事の中身・金額・資料は空のまま */
+const SAME_KEYS = ['kubun', 'irai', 'iraiTanto', 'iraiTel', 'seikyu', 'shiharai'];
+$('#bSameA').onclick = () => {
+  const src = curA; if (!src) return;
+  if (!String(src.irai || '').trim()) return toast('先に「依頼者」を入れてください', true);
+  const a = newAnken(); for (const k of SAME_KEYS) a[k] = src[k] || '';
+  leaveA(true); retM = false;
+  draftA = { id: a.id, at: a.updatedAt }; ankens.push(a); saveAnkens(); openAnken(a.id);
+  window.scrollTo(0, 0); setTimeout(() => $('[data-a="no"]').focus(), 50);
+  toast(`${a.irai} の新しい半紙です。管理番号と現場先を入れてください`);
+};
 function updTitleA() { $('#hTitle').textContent = curA ? `半紙 ${curA.no || '（番号なし）'}${curA.kojiName ? '　' + curA.kojiName : ''}` : '案件（半紙）の一覧'; }
 function fillA() {
   for (const el of $$('#editA [data-a]')) el.value = curA[el.dataset.a] ?? '';
