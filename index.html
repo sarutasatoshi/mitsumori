@@ -34,6 +34,7 @@ main{max-width:1400px;margin:0 auto;padding:16px 20px 60px}
 table.list{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--bd);border-radius:10px;overflow:hidden}
 table.list th,table.list td{padding:8px 10px;border-bottom:1px solid #e6eaef;text-align:left}
 table.list th{background:#f0f3f7;font-weight:normal;color:var(--sub);font-size:12px}
+table.list td:first-child,table.list td:nth-child(2),table.list .num,table.list .pill,table.list.al td:nth-child(6){white-space:nowrap}
 table.list tbody tr{cursor:pointer}
 table.list tbody tr:hover{background:var(--pri2)}
 .num{text-align:right!important;font-variant-numeric:tabular-nums}
@@ -213,8 +214,16 @@ textarea{width:100%;min-height:70px;resize:vertical}
   #mbox .toolbar h2{width:100%}
   .tabs button{padding:5px 10px;font-size:13px}
   #bSync{padding:5px 6px;font-size:11px}
-  table.list.al td:nth-child(5){font-weight:normal;color:var(--sub);font-size:13px}
-  table.list.al td:nth-child(6){display:block;grid-column:1 / 3;font-size:12px;color:var(--sub)}
+  table.list td.gb{grid-column:1 / 3;font-weight:normal;color:var(--sub);font-size:13px}
+  table.list td.gb:not(:empty)::before{content:"現場："}
+  table.list.mi td:nth-child(6){display:block;font-weight:bold;text-align:left!important}
+  table.list.mi td:nth-child(7){display:none}
+  table.list.mi td:nth-child(8){text-align:right}
+  table.list.al td:nth-child(5),table.list.al td:nth-child(6){font-weight:normal;color:var(--sub);font-size:13px}
+  table.list.al td:nth-child(5){grid-column:1 / 3}
+  table.list.al td:nth-child(8){grid-column:1 / 3;text-align:left}
+  table.list.al td:nth-child(6){display:block}
+  table.list.al td:nth-child(7){grid-column:1 / 3;font-size:12px;color:var(--sub);text-align:left}
   .fld,.fld.s,.fld.w{flex:1 1 100%}
   .fld.xs{flex:1 1 40%}
   .vt thead{display:none}
@@ -272,7 +281,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
     <input type="file" id="fImportA" accept=".json,application/json" multiple hidden>
   </div>
   <table class="list al">
-    <thead><tr><th>管理番号</th><th>受付日</th><th>工事名称</th><th>依頼者</th><th>担当</th><th>書類</th><th></th></tr></thead>
+    <thead><tr><th>管理番号</th><th>受付日</th><th>工事名称</th><th>現場名</th><th>依頼者</th><th>担当</th><th>書類</th><th></th></tr></thead>
     <tbody id="listA"></tbody>
   </table>
   <p id="emptyA" class="empty" hidden></p>
@@ -364,15 +373,15 @@ textarea{width:100%;min-height:70px;resize:vertical}
   <div id="bkWarn" class="warn" hidden></div>
   <div class="toolbar">
     <button class="pri" id="bNew">＋ 新しい見積</button>
-    <input id="q" placeholder="案件No.・宛先・件名・客先で探す" style="width:280px">
+    <input id="q" placeholder="案件No.・宛先・件名・客先・現場名で探す" style="width:320px">
     <select id="fStatus"><option value="">すべての状態</option></select>
     <div class="sp"></div>
     <button id="bBackup">控えを保存</button>
     <button id="bRestore">控えを読み込む</button>
     <input type="file" id="fRestore" hidden>
   </div>
-  <table class="list">
-    <thead><tr><th>見積No.</th><th>見積日</th><th>宛先</th><th>件名</th><th class="num">合計</th><th class="num">うち外注</th><th>状態</th></tr></thead>
+  <table class="list mi">
+    <thead><tr><th>見積No.</th><th>見積日</th><th>宛先</th><th>件名</th><th>現場名</th><th class="num">合計</th><th class="num">うち外注</th><th>状態</th></tr></thead>
     <tbody id="listBody"></tbody>
   </table>
   <p id="empty" class="empty" hidden>まだ見積がありません。「＋ 新しい見積」から作ってください。</p>
@@ -794,17 +803,22 @@ function showView(v) {
   window.scrollTo(0, 0);
   lockView();
 }
+/* 一覧に出す現場名。見積の「工事場所」が半紙の現場先（＋住所）のままなら現場先だけ、書き直してあればそのまま、空なら半紙の現場先 */
+function genbaOf(d) {
+  const a = d.ankenNo && ankens.find(x => x.no === d.ankenNo && x.genba), g = a ? String(a.genba).trim() : '', b = String(d.basho || '').trim();
+  return !b || (g && b === [a.genba, a.genbaAddr].filter(Boolean).join('　').trim()) ? g : b;
+}
 function renderList() {
   const q = toHalf($('#q').value).trim().toLowerCase(), fs = $('#fStatus').value;
   const list = docs.filter(d => (!fs || d.status === fs) &&
-    (!q || [d.ankenNo, mitsuNo(d), d.toName, d.kenmei, d.endClient, d.basho].join(' ').toLowerCase().includes(q)))
+    (!q || [d.ankenNo, mitsuNo(d), d.toName, d.kenmei, d.endClient, d.basho, genbaOf(d)].join(' ').toLowerCase().includes(q)))
     .sort((a, b) => b.updatedAt - a.updatedAt);
   const sc = { '作成中': '', '提出済み': 's1', '受注': 's2', '失注': 's3' };
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   $('#listBody').innerHTML = list.map(d => {
     const c = calc(d);
     return `<tr data-id="${d.id}"><td>${esc(mitsuNo(d))}</td><td>${dateShort(d.date)}</td><td>${esc(d.toName)}${d.endClient ? `<br><span class="hint">${esc(d.endClient)}</span>` : ''}</td>` +
-      `<td>${esc(d.kenmei)}</td><td class="num">${yen(c.total)}</td><td class="num">${c.gai ? yen(c.gai) : ''}</td><td><span class="pill ${sc[d.status] || ''}">${d.status}</span>${endPill(d.ankenNo)}</td></tr>`;
+      `<td>${esc(d.kenmei)}</td><td class="gb">${esc(genbaOf(d))}</td><td class="num">${yen(c.total)}</td><td class="num">${c.gai ? yen(c.gai) : ''}</td><td><span class="pill ${sc[d.status] || ''}">${d.status}</span>${endPill(d.ankenNo)}</td></tr>`;
   }).join('');
   $('#empty').hidden = docs.length > 0;
   $('#empty').textContent = docs.length ? '' : 'まだ見積がありません。「＋ 新しい見積」から作ってください。';
@@ -1897,7 +1911,7 @@ function renderListA() {
     const nm = mitsuOf(a.no).length, nw = woOf(a.no).length, nf = a.files.length;
     const ds = [nm && `見積${nm}`, nw && `依頼書${nw}`, nf && `資料${nf}`].filter(Boolean).join('・');
     return `<tr data-id="${a.id}"><td>${escA(a.no || '（番号なし）')}</td><td>${dateShort(a.uketsuke)}</td>` +
-      `<td>${escA(a.kojiName || '（工事名称なし）')}${a.genba ? `<br><span class="hint">${escA(a.genba)}</span>` : ''}</td><td>${escA(a.irai)}</td>` +
+      `<td>${escA(a.kojiName || '（工事名称なし）')}</td><td class="gb">${escA(a.genba)}</td><td>${escA(a.irai)}</td>` +
       `<td>${escA(tantoName(a))}</td><td>${ds}</td><td>${a.sentAt ? '<span class="pill s2">送信済み</span>' : ''}${endPill(a.no)}</td></tr>`;
   }).join('');
   const e = $('#emptyA');
