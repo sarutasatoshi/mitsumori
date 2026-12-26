@@ -35,6 +35,10 @@ table.list{width:100%;border-collapse:collapse;background:#fff;border:1px solid 
 table.list th,table.list td{padding:8px 10px;border-bottom:1px solid #e6eaef;text-align:left}
 table.list th{background:#f0f3f7;font-weight:normal;color:var(--sub);font-size:12px}
 table.list td:first-child,table.list td:nth-child(2),table.list .num,table.list .pill,table.list.al td:nth-child(6){white-space:nowrap}
+table.list th[data-s]{cursor:pointer;white-space:nowrap;user-select:none}
+table.list th[data-s]:hover,table.list th.on{color:var(--pri)}
+table.list th.on{font-weight:bold}
+.srt{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 table.list tbody tr{cursor:pointer}
 table.list tbody tr:hover{background:var(--pri2)}
 .num{text-align:right!important;font-variant-numeric:tabular-nums}
@@ -276,12 +280,13 @@ textarea{width:100%;min-height:70px;resize:vertical}
     <button class="pri" id="bNewA">＋ 新しい半紙</button>
     <input id="qA" placeholder="管理番号・依頼者・現場・工事名称で探す" style="width:300px">
     <select id="fTantoA"><option value="">すべての担当</option></select>
+    <span class="srt" id="srtA"></span>
     <div class="sp"></div>
     <button id="bImportA" title="携帯から送られてきた半紙（.json）を取り込みます">メールの半紙を取り込む</button>
     <input type="file" id="fImportA" accept=".json,application/json" multiple hidden>
   </div>
   <table class="list al">
-    <thead><tr><th>管理番号</th><th>受付日</th><th>工事名称</th><th>現場名</th><th>依頼者</th><th>担当</th><th>書類</th><th></th></tr></thead>
+    <thead><tr><th data-s="no">管理番号</th><th data-s="date">受付日</th><th data-s="name">工事名称</th><th data-s="genba">現場名</th><th data-s="to">依頼者</th><th data-s="tanto">担当</th><th>書類</th><th></th></tr></thead>
     <tbody id="listA"></tbody>
   </table>
   <p id="emptyA" class="empty" hidden></p>
@@ -375,13 +380,14 @@ textarea{width:100%;min-height:70px;resize:vertical}
     <button class="pri" id="bNew">＋ 新しい見積</button>
     <input id="q" placeholder="案件No.・宛先・件名・客先・現場名で探す" style="width:320px">
     <select id="fStatus"><option value="">すべての状態</option></select>
+    <span class="srt" id="srtD"></span>
     <div class="sp"></div>
     <button id="bBackup">控えを保存</button>
     <button id="bRestore">控えを読み込む</button>
     <input type="file" id="fRestore" hidden>
   </div>
   <table class="list mi">
-    <thead><tr><th>見積No.</th><th>見積日</th><th>宛先</th><th>件名</th><th>現場名</th><th class="num">合計</th><th class="num">うち外注</th><th>状態</th></tr></thead>
+    <thead><tr><th data-s="no">見積No.</th><th data-s="date">見積日</th><th data-s="to">宛先</th><th data-s="name">件名</th><th data-s="genba">現場名</th><th class="num" data-s="total">合計</th><th class="num">うち外注</th><th data-s="status">状態</th></tr></thead>
     <tbody id="listBody"></tbody>
   </table>
   <p id="empty" class="empty" hidden>まだ見積がありません。「＋ 新しい見積」から作ってください。</p>
@@ -803,6 +809,50 @@ function showView(v) {
   window.scrollTo(0, 0);
   lockView();
 }
+/* ---------- 一覧の並び替え（選んだ並びは端末ごとに覚える） ----------
+   t：d=日付・n=数字（はじめは新しい・大きい順）、s=文字（はじめは「あ」から）。空のものは、どちら向きでもいちばん下 */
+const LS_SORT = 'mitsumori.sort.v1';
+const SORTS = {
+  D: { def: 'upd', keys: {
+    upd: ['直した日', 'd', d => d.updatedAt || 0], no: ['見積No.', 'n', d => d.ankenNo ? d.ankenNo.padStart(8, '0') + String(d.eda || 1).padStart(4, '0') : ''], date: ['見積日', 'd', d => d.date || ''],
+    to: ['宛先（客先）', 's', d => [sortName(d.toName), sortName(d.endClient)]], end: ['最終の客先', 's', d => sortName(d.endClient)], name: ['件名', 's', d => sortName(d.kenmei)], genba: ['現場名', 's', d => sortName(genbaOf(d))],
+    total: ['合計金額', 'n', d => calc(d).total || 0], status: ['状態', 'o', d => STATUSES.indexOf(d.status) + 1] },
+    tie: (a, b) => (b.date || '').localeCompare(a.date || '') || b.updatedAt - a.updatedAt, draw: () => renderList() },
+  A: { def: 'date', keys: {
+    date: ['受付日', 'd', a => a.uketsuke || ''], no: ['管理番号', 'n', a => a.no || ''], to: ['依頼者（客先）', 's', a => sortName(a.irai)], name: ['工事名称', 's', a => sortName(a.kojiName)],
+    genba: ['現場名', 's', a => sortName(a.genba)], tanto: ['担当', 's', a => sortName(tantoName(a))], upd: ['直した日', 'd', a => a.updatedAt || 0] },
+    tie: (a, b) => (b.uketsuke || '').localeCompare(a.uketsuke || '') || b.updatedAt - a.updatedAt, draw: () => renderListA() },
+};
+const DIR_JA = { d: ['古い順', '新しい順'], n: ['小さい順', '大きい順'], s: ['あいう順', '逆の順'], o: ['作成中から', '逆の順'] };
+const firstDir = t => t === 'd' || t === 'n' ? -1 : 1;
+const sortColl = new Intl.Collator('ja', { numeric: true, sensitivity: 'base' });
+/* 「株式会社○○」と「○○株式会社」を同じ所に並べるため、会社の種類と空白をはずして比べる */
+function sortName(s) { const x = String(s || '').normalize('NFKC').trim(); return x.replace(/株式会社|有限会社|合同会社|\((株|有|同)\)|\s/g, '') || x; }
+const sortSt = (() => { const s = load(LS_SORT, {}) || {}, o = {}; for (const w of ['D', 'A']) { const k = s[w] && SORTS[w].keys[s[w].k] ? s[w].k : SORTS[w].def; o[w] = { k, d: s[w] && s[w].k === k && Math.abs(s[w].d) === 1 ? s[w].d : firstDir(SORTS[w].keys[k][1]) }; } return o; })();
+function sortRows(w, list) {
+  const { k, d } = sortSt[w], S = SORTS[w], f = S.keys[k][2], one = (x, y) => {
+    const ex = x === '' || x === 0, ey = y === '' || y === 0;
+    if (ex || ey) return ex && ey ? 0 : ex ? 1 : -1;
+    return d * (typeof x === 'number' ? x - y : sortColl.compare(x, y));
+  };
+  return list.map(x => ({ x, v: [].concat(f(x)) })).sort((a, b) => { for (let i = 0; i < a.v.length; i++) { const r = one(a.v[i], b.v[i]); if (r) return r; } return S.tie(a.x, b.x); }).map(o => o.x);
+}
+function setSort(w, k, d) {
+  sortSt[w] = { k, d }; try { localStorage.setItem(LS_SORT, JSON.stringify(sortSt)); } catch (e) { }
+  paintSort(w); SORTS[w].draw();
+}
+function paintSort(w) {
+  const { k, d } = sortSt[w], K = SORTS[w].keys;
+  $('#srt' + w).innerHTML = `<select title="並び順" aria-label="並び順">${Object.keys(K).map(x => `<option value="${x}"${x === k ? ' selected' : ''}>並び：${K[x][0]}</option>`).join('')}</select><button title="押すと、並びが逆になります">${DIR_JA[K[k][1]][d < 0 ? 1 : 0]} ⇅</button>`;
+  $(`#srt${w} select`).onchange = e => setSort(w, e.target.value, firstDir(K[e.target.value][1]));
+  $(`#srt${w} button`).onclick = () => setSort(w, k, -d);
+  for (const th of $$((w === 'D' ? '#home' : '#homeA') + ' th[data-s]')) {
+    const on = th.dataset.s === k; if (!th.dataset.t) th.dataset.t = th.textContent;
+    th.classList.toggle('on', on); th.textContent = th.dataset.t + (on ? (d < 0 ? ' ▼' : ' ▲') : ''); th.title = '押すと、この順に並べます';
+    th.onclick = () => setSort(w, th.dataset.s, on ? -d : firstDir(K[th.dataset.s][1]));
+  }
+}
+paintSort('D'); paintSort('A');
 /* 一覧に出す現場名。見積の「工事場所」が半紙の現場先（＋住所）のままなら現場先だけ、書き直してあればそのまま、空なら半紙の現場先 */
 function genbaOf(d) {
   const a = d.ankenNo && ankens.find(x => x.no === d.ankenNo && x.genba), g = a ? String(a.genba).trim() : '', b = String(d.basho || '').trim();
@@ -810,9 +860,8 @@ function genbaOf(d) {
 }
 function renderList() {
   const q = toHalf($('#q').value).trim().toLowerCase(), fs = $('#fStatus').value;
-  const list = docs.filter(d => (!fs || d.status === fs) &&
-    (!q || [d.ankenNo, mitsuNo(d), d.toName, d.kenmei, d.endClient, d.basho, genbaOf(d)].join(' ').toLowerCase().includes(q)))
-    .sort((a, b) => b.updatedAt - a.updatedAt);
+  const list = sortRows('D', docs.filter(d => (!fs || d.status === fs) &&
+    (!q || [d.ankenNo, mitsuNo(d), d.toName, d.kenmei, d.endClient, d.basho, genbaOf(d)].join(' ').toLowerCase().includes(q))));
   const sc = { '作成中': '', '提出済み': 's1', '受注': 's2', '失注': 's3' };
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   $('#listBody').innerHTML = list.map(d => {
@@ -1904,9 +1953,8 @@ async function openFile(meta) {
 /* ---------- 一覧 ---------- */
 function renderListA() {
   const q = toHalf($('#qA').value).trim().toLowerCase(), ft = $('#fTantoA').value;
-  const list = ankens.filter(a => (!ft || tantoName(a) === ft) &&
-    (!q || [a.no, a.irai, a.iraiTanto, a.genba, a.genbaAddr, a.kojiName, a.memo, tantoName(a)].join(' ').toLowerCase().includes(q)))
-    .sort((a, b) => (b.uketsuke || '').localeCompare(a.uketsuke || '') || b.updatedAt - a.updatedAt);
+  const list = sortRows('A', ankens.filter(a => (!ft || tantoName(a) === ft) &&
+    (!q || [a.no, a.irai, a.iraiTanto, a.genba, a.genbaAddr, a.kojiName, a.memo, tantoName(a)].join(' ').toLowerCase().includes(q))));
   $('#listA').innerHTML = list.map(a => {
     const nm = mitsuOf(a.no).length, nw = woOf(a.no).length, nf = a.files.length;
     const ds = [nm && `見積${nm}`, nw && `依頼書${nw}`, nf && `資料${nf}`].filter(Boolean).join('・');
