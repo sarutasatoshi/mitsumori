@@ -3140,20 +3140,27 @@ async function netSync(url, body, alive) {
     catch (e) { if (!e.again || i >= NET_WAIT.length) throw e; await new Promise(r => setTimeout(r, NET_WAIT[i])); if (!alive()) throw e; }
   }
 }
+/* 受け取りの取りこぼしを防ぐ：開いたとき・☁を押したとき・6時間ごとは、Googleにある分を最初から全部くらべる。
+   ふだんは前回より10分前までさかのぼって受け取る（同じ版は applyRemote が飛ばすので、二重にはならない） */
+var fullAt = 0, wantFull = false, SYNC_BACK = 10 * 60 * 1000, FULL_EVERY = 6 * 3600 * 1000;
 async function syncNow(manual) {
   if (!set.syncUrl) { if (manual) toast('設定で「同期のURL」を入れてください', true); return; }
+  if (manual) wantFull = true;
   if (syncing) { syncAgain = true; return; }
   syncing = true; syncAgain = false; clearTimeout(tSync); showSync('busy');
   clearTimeout(tSave); clearTimeout(tSaveA); clearTimeout(tSaveO); clearTimeout(tSaveI); if (cur) saveDocs(true); if (curA) saveAnkens(true); if (curO) saveOrders(true); if (curI) saveInvs(true);
-  const start = Date.now(), S = syncSt, items = dirtyItems(), sentTombs = tombs.slice();
+  const start = Date.now(), S = syncSt, items = dirtyItems(), sentTombs = tombs.slice(), full = wantFull || !fullAt || start - fullAt > FULL_EVERY;
+  wantFull = false;
   try {
-    const res = await netSync(set.syncUrl, JSON.stringify({ action: 'sync', since: syncSt.since || 0, items }), () => syncSt === S);
+    const res = await netSync(set.syncUrl, JSON.stringify({ action: 'sync', since: full ? 0 : Math.max(0, (syncSt.since || 0) - SYNC_BACK), items }), () => syncSt === S);
     if (syncSt !== S) return;   // 途中で同期先が変わった
     const B = syncBase(), conf = res.conf || [], cs = new Set(conf.map(c => keyOf(c.kind, c.id)));
     for (const it of items) { const k = keyOf(it.kind, it.id); if (cs.has(k)) continue; if (it.deleted) delete B[k]; else B[k] = it.updatedAt; }
     tombs = tombs.filter(t => !sentTombs.includes(t));
     for (const t of sentTombs) if (t.f && t.f.length && !cs.has(keyOf(t.kind, t.id))) dropFiles(t.f);
-    const got = applyRemote(res.items || []); noteBase(res.items || []);
+    // 「どちらを残すか」をまだ選んでいないものは、ここでは入れ替えない（相手がさらに直していたら、くらべる相手だけ新しくする）
+    const inc = (res.items || []).filter(it => { const k = keyOf(it.kind, it.id), c = syncSt.conf[k]; if (!c) return true; if (it.updatedAt > c.updatedAt) syncSt.conf[k] = it; return false; });
+    const got = applyRemote(inc); noteBase(inc); if (full) fullAt = Date.now();
     takeConf(conf);
     Object.assign(syncSt, { since: res.now, pushed: start, at: Date.now() }); saveSync();
     syncErr = ''; showSync('ok'); sendFiles(manual);
@@ -3161,6 +3168,7 @@ async function syncNow(manual) {
     showConf();
     if (manual || got) toast(got ? `ほかの端末の分を受け取りました（${got}件）` : `同期しました（送った分 ${items.length}件）`);
   } catch (e) {
+    if (full) wantFull = true;
     syncErr = e.message || String(e); showSync('err');
     if (manual) toast('同期できませんでした：' + syncErr + '。入力した分は、この端末に残っています。少し待って、もう一度押してください', true);
   } finally {
@@ -3174,9 +3182,10 @@ function applyRemote(items) {
   for (const it of items) {
     if (it.kind === 'wo') {   // 作業依頼書は控えだけ（半紙の「この案件の書類」に並べる）
       if (!woc) { try { woc = JSON.parse(localStorage.getItem(LS_WOC)) || {}; } catch (e) { woc = {}; } }
+      const was = JSON.stringify(woc[it.id]);
       if (it.deleted || !it.data) delete woc[it.id];
       else woc[it.id] = { id: it.id, f: { koji: it.data.f.koji || '', workDate: it.data.f.workDate || '', ankenNo: it.data.f.ankenNo || '' } };
-      chW = true; continue;
+      if (JSON.stringify(woc[it.id]) !== was) chW = true; continue;
     }
     if (it.kind === 'end') {   // 作業終了の日付
       const loc = ends.find(x => x.id === it.id);
